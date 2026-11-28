@@ -99,10 +99,10 @@ check("Double gem rewards, gem week", pay("gem", extra=doubled)["amount"], 4)
 no_list = {"owned_collectibles": None}
 check("a null item list pays the base", pay("gold", extra=no_list)["amount"], 60)
 
-print("gold per level (Hammer, +4g) pays on level-ups only")
+print("gold per level (Hammer, +2g) pays on level-ups only")
 data = storage._default_state()
 data.update(owned_collectibles=["hammer"], total_xp=100)  # exactly level 2
-check("a level-up: 20 + 4", review_rewards.grant_level_up(data, 1, ["hammer"])[0], 24)
+check("a level-up: 20 + 2", review_rewards.grant_level_up(data, 1, ["hammer"])[0], 22)
 check("a quest keeps its own gold", review_rewards.quest_gold_exact(data, 20, ["hammer"]), 20.0)
 
 print("the stat the Stats section shows is the one paid")

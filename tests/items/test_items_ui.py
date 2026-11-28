@@ -173,9 +173,9 @@ want = ["+3% XP", "+3% gem luck  \u00b7  +12% shard luck  \u00b7  +10% 7-day str
 check("both lucks share the streak bonus's line", got == want, str(got))
 got = stat_lines(["package"])
 check("a line with no stats is skipped", got == ["+3% gem luck"], str(got))
-# Cup is +2g/level: worded as the item is, not as a bare "+2g".
+# Cup is +1g/level: worded as the item is, not as a bare "+1g".
 got = stat_lines(["stone", "cup"])
-check("gold per level keeps its name", got == ["+1% XP  \u00b7  +2g/level"], str(got))
+check("gold per level keeps its name", got == ["+1% XP  \u00b7  +1g/level"], str(got))
 
 print("\nstat lines wrap between stats only")
 
@@ -195,7 +195,7 @@ def wrapped(text, font, width):
     return [l.translate(PLAIN).strip() for l in out]
 
 
-# Island's "7-day streak rewards" has a hyphen and Cup's "+2g/level" a slash, where Qt would break.
+# Island's "7-day streak rewards" has a hyphen and Cup's "+1g/level" a slash, where Qt would break.
 box = QtWidgets.QWidget()
 owned = ["stone", "cup", "package", "island"]
 ui_items.add_stats_rows(QtWidgets.QVBoxLayout(box), stats.item_stats(owned))

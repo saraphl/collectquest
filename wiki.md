@@ -189,25 +189,25 @@ Available in the shop once you reach the listed level. Most can also turn up fro
 
 | Item | Level | Gold | Craftable | Effect |
 |---|---|---|---|---|
-| Cup | 1 | 25g | yes | +2g per level |
+| Cup | 1 | 25g | yes | +1g per level |
 | Package | 1 | 28g | yes | +3% gem luck |
 | Stone | 1 | 18g | yes | +1% XP |
-| Bracelet | 2 | 40g | yes | +2g per level, +1% XP |
+| Bracelet | 2 | 40g | yes | +1g per level, +1% XP |
 | Red potion | 2 | 40g | yes | +2% XP |
 | Fish | 3 | 42g | yes | +5% gem luck |
-| Hard tooth | 5 | 45g | yes | +3g per level |
+| Hard tooth | 5 | 45g | yes | +1g per level, +5% 7-day streak reward |
 | Poison tooth | 5 | 50g | yes | +5% gem luck |
-| Red teeth | 5 | 48g | yes | +2g per level, +2% gold |
+| Red teeth | 5 | 48g | yes | +1g per level, +2% gold |
 | Axe | 8 | 60g | yes | +2% XP, +1% gold |
 | Crystal | 8 | 65g | yes | +3% XP |
 | Wood shield | 8 | 70g | yes | +2% gem luck, +1g per level |
-| Hammer | 10 | 80g | yes | +4g per level |
+| Hammer | 10 | 80g | yes | +2g per level |
 | Red potion II | 10 | 75g | yes | +3% XP |
 | Bronze key | 12 | 120g | yes | Lets you restock the shop: 1 free/day, then 15g+ |
 | Strong axe | 14 | 95g | yes | +2% XP, +2% gold |
 | Blue potion | 15 | 140g | yes | +1 XP per review |
 | Smoke pipe | 15 | 90g | yes | +12% chance to find a dungeon |
-| Strong hammer | 16 | 120g | yes | +4g per level, +5% gold |
+| Strong hammer | 16 | 120g | yes | +2g per level, +5% gold |
 | Training shield | 16 | 130g | yes | +12% shard luck |
 | Lucky clover | 18 | 333g | yes | +10% gem luck |
 | Compass | 20 | 155g | no | +20% chance to find a dungeon |
@@ -234,7 +234,7 @@ Available in the shop once you reach the listed level. Most can also turn up fro
 | Spelunker's rope | 55 | 480g | no | +20% faster dungeon exploration, +3% XP |
 | Tankard | 55 | 470g | yes | +25% shard luck, +6% gold |
 | Crown | 60 | 500g | yes | +4% XP, +8% gold |
-| Meat feast | 65 | 380g | no | +3% XP, +3g per level |
+| Meat feast | 65 | 380g | no | +3% XP, +7g per level |
 | Blue potion III | 70 | 645g | yes | +3 XP per review |
 | Shield | 70 | 550g | yes | +8% XP, +4% gold |
 | Falcon bow | 72 | 520g | yes | +24% gem luck |
@@ -246,7 +246,7 @@ Available in the shop once you reach the listed level. Most can also turn up fro
 | War hammer | 90 | 900g | no | +20% gold, +2% XP |
 | Battle axe | 95 | 900g | no | +17% XP, +5% gold |
 | Grappling hook | 95 | 950g | no | +20% faster dungeon exploration, +12% gold |
-| Piggy bank | 95 | 900g | no | +5g per level, +10% gold |
+| Piggy bank | 95 | 900g | no | +8g per level, +10% gold |
 | Blue potion IV | 100 | 1100g | yes | +4 XP per review |
 | Chronicle of Ascension | 100 | 1500g | no | +1 prestige point per prestige, +5% XP |
 | Elixir of Insight | 100 | 1100g | no | +12% XP, +8% gem luck |
@@ -271,7 +271,7 @@ level.
 | Blue ring | 18 | +5% XP |
 | Silver key | 22 | New stock every 2 hours instead of 4 |
 | Lantern | 25 | +25% faster dungeon exploration |
-| Coin chest | 30 | +8g per level, +5% gold |
+| Coin chest | 30 | +10g per level, +5% gold |
 | Sickle | 30 | +15% shard luck, +8% gem luck |
 | Steel spaulders | 35 | +4% XP, +3g per level |
 | Oath ring | 35 | +15% 7-day streak reward, +5% XP |
@@ -281,7 +281,7 @@ level.
 | Trophy cup | 50 | +15% gold |
 | Void's eye | 50 | +6% XP, +6% gold, +10% gem luck |
 | Blue shield | 55 | +40% gem luck |
-| Palm tree | 60 | +11g per level |
+| Palm tree | 60 | +18g per level |
 | Hourglass | 60 | +30% faster dungeon exploration |
 | Librarian's candle | 65 | +15% faster dungeon exploration, +12% gem luck |
 | Gemstone | 70 | +12% gold, +13% gem luck |
@@ -289,7 +289,7 @@ level.
 | Lucky necklace | 78 | +2% XP, +2% gold |
 | Rune gemstone | 80 | +10% XP, +10% gold |
 | Tome of Beginnings | 90 | +1 prestige point per prestige |
-| Ancient coin | 95 | +14g per level |
+| Ancient coin | 95 | +22g per level |
 | Pilgrim's locket | 120 | +45% chance to find a dungeon, +15% 7-day streak reward |
 | Dragon heart | 130 | +12% XP, +12% gold, +15% gem luck |
 
@@ -306,7 +306,7 @@ get is decided when the branching offering it appears.
 |---|---|---|---|---|---|
 | Bronze helm | 18% | 30 | +7% XP | 60 | +11% XP |
 | Mushroom | 18% | 45 | +9% XP | 90 | +16% XP |
-| Slingshot | 15% | 25 | +3g per level, +7% gold | 50 | +5g per level, +11% gold |
+| Slingshot | 15% | 25 | +3g per level, +7% gold | 50 | +6g per level, +11% gold |
 | Poison | 12% | 20 | +11% faster dungeon exploration | 40 | +16% faster dungeon exploration |
 | Winged shoes | 12% | 40 | +38% chance to find a dungeon | 80 | +50% chance to find a dungeon |
 | Skull scroll | 9% | 35 | +15% faster dungeon exploration | 70 | +24% faster dungeon exploration |

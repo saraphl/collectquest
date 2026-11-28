@@ -103,7 +103,7 @@ check("XP % with Superior Stone", shop.xp_bonus_percent(d["owned_collectibles"],
 check("without the map it's normal", shop.xp_bonus_percent(d["owned_collectibles"]), 1.0)
 d = fresh(owned=["hammer"])
 shop.set_item_quality(d, "hammer", 1)
-check("flat gold is a fraction", shop.gold_flat(d["owned_collectibles"], shop.quality_map(d)), 5.0)
+check("flat gold is a fraction", shop.gold_flat(d["owned_collectibles"], shop.quality_map(d)), 2.5)
 check("Normal is stored as absence", (shop.set_item_quality(d, "hammer", 0), d["item_quality"])[1], {})
 
 print("\nthe one gate")
