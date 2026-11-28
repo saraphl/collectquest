@@ -154,7 +154,7 @@ if not any("412" in t for t in texts):
 
 # The bonus block appears only with the pity bonus, and drops its total when no item feeds it.
 print("\nthe dungeon bonus block")
-EXPLORE_ITEMS = ["crystal_ball", "delvers_ring", "lantern"]  # 12 + 15 + 25 = 52%
+EXPLORE_ITEMS = ["crystal_ball", "miners_torch", "lantern"]  # 12 + 15 + 25 = 52%
 PITY_214 = dungeon.PITY_FLOOR_REVIEWS + 114  # +24%: 2% on the floor, 2% per step of 10 after
 
 
@@ -196,14 +196,14 @@ for label, on_path, owned, buffs, want, unwanted in (
     else:
         print(f"  ok   {label}")
 
-# A Fine ring is 15 x 1.25 = 18.75%, so the total keeps 2 decimals as the Items window does. Under
+# A Fine torch is 15 x 1.25 = 18.75%, so the total keeps 2 decimals as the Items window does. Under
 # the buff it is 1.7975 x 1.3 = 2.33675, a half that has to round up.
 for label, buffs, want in (
     ("pity and a Fine item", (), "  +79.75% total"),
     ("pity, a Fine item and the buff", DUNGEON_BUFF,
      "  +133.68% total (multiplied by 1.3 from the temporary buff)"),
 ):
-    texts = venturing_texts(label, PITY_214, EXPLORE_ITEMS, buffs, {"delvers_ring": 1})
+    texts = venturing_texts(label, PITY_214, EXPLORE_ITEMS, buffs, {"miners_torch": 1})
     if want in texts:
         print(f"  ok   {label}")
     else:

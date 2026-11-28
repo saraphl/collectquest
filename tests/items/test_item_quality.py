@@ -89,10 +89,10 @@ check("nothing to raise: keys and Prism",
       sorted(["key_bronze", "key_silver", "key_gold", "prism"]))
 refinable = [x for x in shop.COLLECTIBLES if shop.is_refinable(x)]
 check("refinable items", len(refinable), 107)
-check("one step on all of them", sum(shop.refine_cost(x) for x in refinable), 261)
-check("both steps on all of them", sum(shop.refine_cost(x) + shop.refine_cost(x, 1) for x in refinable), 783)
+check("one step on all of them", sum(shop.refine_cost(x) for x in refinable), 259)
+check("both steps on all of them", sum(shop.refine_cost(x) + shop.refine_cost(x, 1) for x in refinable), 777)
 check("per band", [sum(1 for x in refinable if shop.craft_price_each(x) == b) for b in range(1, 6)],
-      [39, 31, 19, 15, 3])
+      [40, 31, 18, 15, 3])
 check("new items: total shard luck",
       shop.luck_shard_chance_percent([x["id"] for x in shop.COLLECTIBLES]), 120.0)
 

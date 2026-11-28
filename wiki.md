@@ -223,7 +223,7 @@ Available in the shop once you reach the listed level. Most can also turn up fro
 | Epic axe | 35 | 290g | yes | +6% XP, +4% gold |
 | Red potion IV | 35 | 280g | yes | +8% XP |
 | Blue potion II | 40 | 340g | yes | +2 XP per review |
-| Delver's ring | 40 | 360g | no | +15% faster dungeon exploration |
+| Delver's ring | 40 | 360g | no | +18% faster dungeon exploration |
 | Epic hammer | 40 | 300g | yes | +12% gold |
 | Snow banner | 40 | 350g | no | +20% 7-day streak reward, +8% gold |
 | Cudgel | 42 | 380g | yes | +18% shard luck, +5% XP |
@@ -239,20 +239,20 @@ Available in the shop once you reach the listed level. Most can also turn up fro
 | Shield | 70 | 550g | yes | +8% XP, +4% gold |
 | Falcon bow | 72 | 520g | yes | +24% gem luck |
 | Cartographer's kit | 75 | 650g | no | +20% faster dungeon exploration, +20% chance to find a dungeon |
-| Reinforced shield | 78 | 650g | no | +8% gold, +4% XP |
+| Reinforced shield | 78 | 650g | no | +12% gold, +6% XP |
 | Legendary hammer | 80 | 580g | yes | +18% gold |
 | Legendary axe | 85 | 800g | yes | +15% XP, +5% gold |
 | Candle of Focus | 90 | 750g | no | +32% gem luck |
 | War hammer | 90 | 900g | no | +20% gold, +2% XP |
 | Battle axe | 95 | 900g | no | +17% XP, +5% gold |
 | Grappling hook | 95 | 950g | no | +20% faster dungeon exploration, +12% gold |
-| Piggy bank | 95 | 900g | no | +8g per level, +10% gold |
+| Piggy bank | 95 | 900g | no | +8g per level, +15% gold |
 | Blue potion IV | 100 | 1100g | yes | +4 XP per review |
 | Chronicle of Ascension | 100 | 1500g | no | +1 prestige point per prestige, +5% XP |
 | Elixir of Insight | 100 | 1100g | no | +12% XP, +8% gem luck |
 | Witch's hat | 100 | 1100g | no | +40% chance to find a dungeon, +16% gem luck |
-| Royal banner | 105 | 1000g | no | +25% 7-day streak reward, +10% XP |
-| Enchanted lamp | 110 | 900g | no | +10% gold, +16% gem luck |
+| Royal banner | 105 | 1000g | no | +30% 7-day streak reward, +12% XP |
+| Enchanted lamp | 110 | 900g | no | +14% gold, +20% gem luck |
 | Obsidian axe | 110 | 1200g | no | +25% faster dungeon exploration, +10% XP |
 | Dragonbone axe | 115 | 1200g | yes | +20% XP, +6% gold |
 | Titan's hammer | 120 | 1200g | yes | +24% gold, +3% XP |
@@ -268,6 +268,7 @@ level.
 |---|---|---|
 | Leaf | 8 | +6% gem luck |
 | Island | 12 | +10% 7-day streak reward, +2% XP |
+| Lucky necklace | 14 | +2% XP, +2% gold |
 | Blue ring | 18 | +5% XP |
 | Silver key | 22 | New stock every 2 hours instead of 4 |
 | Lantern | 25 | +25% faster dungeon exploration |
@@ -286,7 +287,6 @@ level.
 | Librarian's candle | 65 | +15% faster dungeon exploration, +12% gem luck |
 | Gemstone | 70 | +12% gold, +13% gem luck |
 | Spear | 70 | +30% shard luck, +15% chance to find a dungeon |
-| Lucky necklace | 78 | +2% XP, +2% gold |
 | Rune gemstone | 80 | +10% XP, +10% gold |
 | Tome of Beginnings | 90 | +1 prestige point per prestige |
 | Ancient coin | 95 | +22g per level |

@@ -87,7 +87,7 @@ def _collection_accounting():
              and c["unlock_at_level"] < dungeon.UNLOCK_LEVEL]
     check("no dungeon stat sold before level 15", early, [])
     check("discovery points in the game", shop.dungeon_discover_percent([c["id"] for c in allc]), 320)
-    check("exploration points in the game", shop.dungeon_explore_percent([c["id"] for c in allc]), 300)
+    check("exploration points in the game", shop.dungeon_explore_percent([c["id"] for c in allc]), 303)
 
 
 def _rates_measured_over_400k_reviews():
