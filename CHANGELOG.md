@@ -1,5 +1,61 @@
 # Changelog
 
+## 2.6.1
+
+### Dungeon items
+
+Each of the 8 dungeon items now has a stronger tier 2 version. There will be "II" at the end of its name once you find it.
+
+| Item | Level | Effect | Tier 2 level | Tier 2 effect |
+|---|---|---|---|---|
+| Bronze helm | 30 | +7% XP | 60 | +11% XP |
+| Mushroom | 45 | +9% XP | 90 | +16% XP |
+| Slingshot | 25 | +3g per level, +7% gold | 50 | +6g per level, +11% gold |
+| Poison | 20 | +11% faster dungeon exploration | 40 | +16% faster dungeon exploration |
+| Winged shoes | 40 | +38% chance to find a dungeon | 80 | +50% chance to find a dungeon |
+| Skull scroll | 35 | +15% faster dungeon exploration | 70 | +24% faster dungeon exploration |
+| Loot bag | 30 | +5% gold, +8% gem luck | 60 | +8% gold, +12% gem luck |
+| Red-eyed skull | 60 | +20% gem luck | 120 | +36% gem luck |
+
+- Once you reach a tier 2 item's level, it drops in place of its tier 1 version until you own it. Then tier 1 can drop again.
+- When looting a tier 2 item, there's a 33% chance to also find a bonus tier 1 item: one you don't own, different from this tier 2 item, and no higher in level.
+- Dungeon items are now always Fine (70%) or Superior (30%).
+- Dungeon items now have a level and can be refined like any other item. The Items window shows their level instead of "dungeon". Tier 1 still drops at any level.
+
+### Gold per level
+
+Gold per level was rebalanced so it gives less early in a run and more later on.
+
+| Item | Level | Before | Now |
+|---|---|---|---|
+| Cup | 1 | +2g per level | +1g per level |
+| Bracelet | 2 | +2g per level, +1% XP | +1g per level, +1% XP |
+| Hard tooth | 5 | +3g per level | +1g per level, +5% 7-day streak reward |
+| Red teeth | 5 | +2g per level, +2% gold | +1g per level, +2% gold |
+| Hammer | 10 | +4g per level | +2g per level |
+| Strong hammer | 16 | +4g per level, +5% gold | +2g per level, +5% gold |
+| Coin chest | 30 | +8g per level, +5% gold | +10g per level, +5% gold |
+| Palm tree | 60 | +11g per level | +18g per level |
+| Meat feast | 65 | +3% XP, +3g per level | +3% XP, +7g per level |
+| Piggy bank | 95 | +5g per level, +10% gold | +8g per level, +15% gold |
+| Ancient coin | 95 | +14g per level | +22g per level |
+
+### Weak items
+
+Lucky necklace now unlocks at level 14 instead of 78, matching its +2% XP, +2% gold. A few other items were too weak for their level, so their stats went up:
+
+| Item | Level | Before | Now |
+|---|---|---|---|
+| Delver's ring | 40 | +15% faster dungeon exploration | +18% faster dungeon exploration |
+| Reinforced shield | 78 | +8% gold, +4% XP | +12% gold, +6% XP |
+| Royal banner | 105 | +25% 7-day streak rewards, +10% XP | +30% 7-day streak rewards, +12% XP |
+| Enchanted lamp | 110 | +10% gold, +16% gem luck | +14% gold, +20% gem luck |
+
+### Other changes
+
+- Refinement shards show up less often in the shop: their weight was lowered from 13 to 8.
+- Items granting prestige points no longer appear in Fine quality in the shop or from a craft. They have to be refined.
+
 ## 2.6.0
 
 ### Item quality
