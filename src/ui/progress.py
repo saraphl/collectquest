@@ -224,7 +224,7 @@ def _add_milestones_section(
     layout.addSpacing(spacer)
 
 
-def _add_accumulator_section(layout, data: dict, for_panel: bool, spacer: int) -> None:
+def _add_accumulator_section(layout, data: dict, col, for_panel: bool, spacer: int) -> None:
     """The panel's Streak accumulator section: the charge, and the Magnet count while one is due. In
     the panel since it's standing state, like the buffs."""
     cap = milestones.accumulator_cap_percent(data)
@@ -235,21 +235,25 @@ def _add_accumulator_section(layout, data: dict, for_panel: bool, spacer: int) -
     header.addStretch()
     layout.addLayout(header)
 
-    # "+7 of +10% XP" reads as progress toward the cap; at the cap only the one figure shows. The
-    # last Magnet stage widens it to gold.
+    # "×1.07 of ×1.1 XP" reads as progress toward the cap; at the cap only the one figure shows. The
+    # × says it multiplies the Stats rather than adding to them. The gold Magnet stage widens it.
     charge = milestones.accumulator_percent(data)
     stats = "XP & gold" if milestones.accumulator_boosts_gold(data) else "XP"
-    full = charge >= cap
-    value = f"+{cap}% {stats}" if full else f"+{charge:g} of +{cap}% {stats}"
-    # Which of the two states it is in, so a player wondering why their XP dipped can see it is
-    # rebuilding rather than being left to guess. Muted and parenthesized like a quest's reward.
-    note = (
-        "fully charged" if full
-        else f"charging +{milestones.accumulator_rate_percent_per_day(data):g}%/day"
+    # From the day count, so a charge a hair under the cap can't read "full in 0 days".
+    days = milestones.accumulator_days_to_full(data)
+    full = days == 0
+    cap_text = milestones.multiplier_label(cap)
+    value = (
+        f"{cap_text} {stats}" if full
+        else f"{milestones.multiplier_label(charge)} of {cap_text} {stats}"
     )
+    # Which state it is in, so a player whose XP dipped sees it rebuilding. Days, since a %/day rate
+    # read as additive beside the ×. Muted and parenthesized like a quest's reward.
+    note = html.escape(milestones.accumulator_note(data, col))
+    note = note.replace(" days", "&nbsp;days").replace(" reviews", "&nbsp;reviews")  # wrap as a unit
     charge_lbl = QLabel(
         f"&nbsp;&nbsp;{html.escape(value)}&nbsp;&nbsp;"
-        f'<span style="{_MUTED_STAT_STYLE}">({html.escape(note)})</span>'
+        f'<span style="{_MUTED_STAT_STYLE}">({note})</span>'
     )
     charge_lbl.setTextFormat(Qt.TextFormat.RichText)
     charge_lbl.setWordWrap(True)
@@ -702,7 +706,7 @@ def build_progress_content_widget(
     # Sections rather than bottom-row buttons, which crowded Options and Close.
     _add_prestige_section(layout, data, parent, on_refresh, lev, for_panel, spacer)
     _add_dungeon_section(layout, data, parent, on_refresh, lev, for_panel, spacer)
-    _add_accumulator_section(layout, data, for_panel, spacer)
+    _add_accumulator_section(layout, data, col, for_panel, spacer)
     # Below the items, as the temporary half of "what is working for you". Self-hiding.
     _add_buffs_section(layout, data, col, for_panel, spacer)
     _add_options_row(layout, parent, on_refresh, for_panel, close_button)

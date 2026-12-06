@@ -110,6 +110,12 @@ raise_cap(d)
 check("repeated refreshes on the raise day",
       [m.refresh_accumulator(d, object()) for _ in range(3)], [6, 6, 6])
 
+d = new_game(60, active=CAP_10)
+for _ in range(12):
+    next_day(d)
+check("a lowered cap, raised back, ramps again",
+      [raise_cap(d, active=CAP_5), next_day(d), raise_cap(d), next_day(d)], [5, 5, 6, 7])
+
 print("\na save from before the carry existed")
 today[0] += 500 * DAY
 streak[0] = 40
@@ -127,6 +133,59 @@ ms["accumulator_cap_seen"] = 0
 m.refresh_accumulator(d, object())
 check("full save arrives full, not re-ramping", m.accumulator_percent(d), 5)
 check("and the first later raise carries it", [raise_cap(d), next_day(d)], [6, 7])
+
+print("\nmagnet stages")
+d = {}
+m.get_state(d).update(started="y", active=m.TRACK_LENGTH + 1)
+stages = []
+for done in range(len(m.MAGNET_STAGES) + 1):
+    m.get_state(d)["magnet_stage"] = done
+    stages.append((m.accumulator_rate_percent_per_day(d), m.accumulator_boosts_gold(d)))
+check("rate and gold by stages finished", stages,
+      [(1.0, False), (1.5, False), (1.5, True), (2.0, True), (2.5, True)])
+check("magnets per stage keep their order", [s["magnets"] for s in m.MAGNET_STAGES], [3, 5, 10, 15])
+d = {}
+m.get_state(d).update(started="y", active=9, magnet_stage=1)
+check("#8 done: the gold stage isn't open yet", m.magnet_upgrade_in_progress(d), None)
+m.get_state(d)["active"] = 10
+check("#9 opens it", m.magnet_upgrade_in_progress(d), m.MAGNET_STAGES[1])
+check("caps the track grants", [m.accumulator_cap_percent({"milestones": {"active": a}})
+                                for a in (2, 6, 10, 13, 15)], [5, 10, 10, 15, 20])
+
+print("\ndays to full")
+d = {}
+m.get_state(d).update(started="y", active=6, magnet_stage=1)   # ×1.1 cap, 1.5%/day
+days = []
+for charge in (10, 9, 8.5, 7, 0.5):
+    m.get_state(d)["accumulator_percent"] = charge
+    days.append(m.accumulator_days_to_full(d))
+check("rounded up to whole days", days, [0, 1, 1, 2, 7])
+m.get_state(d)["accumulator_percent"] = 10 - 1e-7
+check("a hair under the cap counts as full", m.accumulator_days_to_full(d), 0)
+check("multiplier labels", [m.multiplier_label(p) for p in (5, 20, 7.5, 0)],
+      ["\u00d71.05", "\u00d71.2", "\u00d71.075", "\u00d71"])
+
+print("\nthe charging note")
+def charging(charge, streak_days, end_offset, since_days_ago=100):
+    """×1.1 cap at 1.5%/day, streak ending `end_offset` days before today."""
+    d = {"current_streak_end_date": today[0] - end_offset * DAY}
+    m.get_state(d).update(started="y", active=6, magnet_stage=1, accumulator_base_percent=0,
+                          accumulator_since_epoch=today[0] - since_days_ago * DAY,
+                          accumulator_percent=charge)
+    streak[0] = streak_days
+    return m.accumulator_note(d, object())
+check("reviewed today", [charging(9, 6, 0), charging(7.5, 5, 0), charging(4.5, 3, 0)],
+      ["full tomorrow", "full in 2 days", "full in 4 days"])
+check("not yet today: today's reviews count",
+      [charging(9, 6, 1), charging(7.5, 5, 1), charging(4.5, 3, 1)],
+      ["full after today's reviews", "full tomorrow", "full in 3 days"])
+check("ramp-bound charge doesn't wait on today", charging(1.5, 30, 1, since_days_ago=0), "full in 6 days")
+check("a broken streak doesn't count today", charging(9, 6, 2), "full tomorrow")
+check("full", charging(10, 7, 1), "fully charged")
+check("without a collection", m.accumulator_note({"current_streak_end_date": 1, "milestones": {
+    "active": 6, "magnet_stage": 1, "accumulator_percent": 9}}), "full tomorrow")
+check("stage messages", [m.stage_completed_message(s) for s in m.MAGNET_STAGES[:2]],
+      ["Accumulator now charges faster!", "Accumulator now boosts gold as well as XP!"])
 
 print("\nhand-edited and clock-skewed saves")
 d = new_game(60)

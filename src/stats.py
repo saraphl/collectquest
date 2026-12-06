@@ -2,9 +2,10 @@
 summed."""
 from __future__ import annotations
 
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from . import dungeon, review_rewards, shop, streak
+from . import dungeon, milestones, review_rewards, shop, streak
 
 # The stats on each of the three gray lines, by their shop.EFFECT_PHRASES key: XP and gold, both
 # lucks with the streak bonus, then the dungeon pair, which is long enough to need its own line.
@@ -21,15 +22,29 @@ def item_stats(owned: list, quality: dict | None = None) -> dict[str, float]:
     return {key: shop._sum_effect(owned, key, quality) for line in STAT_LINES for key in line}
 
 
+def _compounded(total: float, accumulator: float) -> float:
+    """A total the accumulator multiplies, to one decimal, half up (else e.g. +145.25%); left exact
+    while it adds nothing, so Stats matches the Items window."""
+    if not accumulator:
+        return total
+    return float(Decimal(repr(round(total, 6))).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
 def total_stats(data: dict[str, Any]) -> dict[str, float]:
-    """Items, prestige upgrades, the streak accumulator and a live dungeon pity bonus, summed.
-    Temporary buffs stay out: they have their own section and most scale something narrower."""
+    """Items, prestige and a live dungeon pity bonus summed, the accumulator multiplied into XP and
+    gold. Buffs stay out: they have their own section and most scale something narrower."""
     owned = data.get("owned_collectibles") or []
     quality = shop.quality_map(data)
     return {
-        "xp_bonus_percent": review_rewards.total_xp_bonus_percent(data, owned),
+        "xp_bonus_percent": _compounded(
+            review_rewards.total_xp_bonus_percent(data, owned),
+            milestones.accumulator_percent(data),
+        ),
         "xp_flat": shop.xp_flat(owned, quality),  # items are its only source, as for gold_flat
-        "gold_bonus_percent": review_rewards.total_gold_bonus_percent(data, owned),
+        "gold_bonus_percent": _compounded(
+            review_rewards.total_gold_bonus_percent(data, owned),
+            milestones.accumulator_gold_percent(data),
+        ),
         "gold_flat": shop.gold_flat(owned, quality),
         "luck_gem_chance_percent": review_rewards.gem_luck_percent(data, owned),
         "luck_shard_chance_percent": review_rewards.shard_luck_percent(data, owned),

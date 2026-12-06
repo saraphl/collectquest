@@ -74,25 +74,29 @@ def review_xp_exact(
     return base * ratio * (1 + bonus_pct / 100) * buff * xp.difficulty_multiplier(data)
 
 
+def _compound(stat_percent: float, accumulator_percent: float) -> float:
+    """The stat % with the accumulator multiplied on top, as one percentage. Expanded, so a 0%
+    accumulator returns the stat exactly rather than with float noise."""
+    return stat_percent + accumulator_percent + stat_percent * accumulator_percent / 100
+
+
 def total_xp_bonus_percent(data: dict, owned_collectibles: list) -> float:
-    """Every percentage that scales XP, summed: collection, prestige and the streak accumulator.
-    Shared by review XP, quest XP and the streak reward, so a new bonus cannot skip one."""
+    """Every XP %: collection and prestige summed, then multiplied by the streak accumulator. Shared
+    by review XP, quest XP and the streak reward, so a new bonus cannot skip one."""
     owned = owned_collectibles or []
-    return (
-        shop.xp_bonus_percent(owned, shop.quality_map(data))
-        + prestige.prestige_xp_bonus_percent(data)
-        + milestones.accumulator_percent(data)
+    return _compound(
+        shop.xp_bonus_percent(owned, shop.quality_map(data)) + prestige.prestige_xp_bonus_percent(data),
+        milestones.accumulator_percent(data),
     )
 
 
 def total_gold_bonus_percent(data: dict, owned_collectibles: list) -> float:
-    """Gold counterpart of total_xp_bonus_percent; the accumulator pays in only once the final
-    Magnet stage is collected."""
+    """Gold counterpart of total_xp_bonus_percent; the accumulator pays in only once its gold Magnet
+    stage is collected."""
     owned = owned_collectibles or []
-    return (
-        shop.gold_bonus_percent(owned, shop.quality_map(data))
-        + prestige.prestige_gold_bonus_percent(data)
-        + milestones.accumulator_gold_percent(data)
+    return _compound(
+        shop.gold_bonus_percent(owned, shop.quality_map(data)) + prestige.prestige_gold_bonus_percent(data),
+        milestones.accumulator_gold_percent(data),
     )
 
 

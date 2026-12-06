@@ -171,7 +171,7 @@ slots — owning an item is the same as using it, and everything you own counts 
 
 Stats can be fractions once [item quality](#item-quality) multiplies them, e.g. +1.25% XP.
 
-The **Stats** section of the CollectQuest panel shows each stat's total from everything that raises it: your items, [prestige](#prestige) stat upgrades, the [streak accumulator](#streak-accumulator)'s charge, and the [dungeon](#dungeons) bonus that builds up from the 100th answer with nothing found, while it's active. [Temporary buffs](#temporary-buffs) aren't counted — they're listed in their own section.
+The **Stats** section of the CollectQuest panel shows each stat's total from everything that raises it: your items, [prestige](#prestige) stat upgrades, and the [dungeon](#dungeons) bonus that builds up from the 100th answer with nothing found, while it's active. XP and gold also include the [streak accumulator](#streak-accumulator), multiplied on top. [Temporary buffs](#temporary-buffs) aren't counted — they're listed in their own section.
 
 Once gem luck % is applied to the base gem chance, the final chance pushed past 100% awards one gem outright and rolls what's left over for another, so 120% is a guaranteed gem plus a 20% shot at a second — no luck is ever wasted.
 
@@ -397,20 +397,20 @@ The `CollectQuest` panel shows the one you're on. The `▸` button beside it ope
 
 | # | Goal | Reward |
 |---|---|---|
-| 1 | Reach a new 4-day streak | Streak accumulator, +5% cap |
+| 1 | Reach a new 4-day streak | Streak accumulator, ×1.05 cap |
 | 2 | Complete the bonus quest 3 times | Bonus quest XP +15% |
 | 3 | Complete both daily quests 5 times | Craft gem-only items first |
 | 4 | Reach a new 8-day streak | Bonus quest can award buffs (20%) |
-| 5 | Craft 3 items | Accumulator to +10% cap |
+| 5 | Craft 3 items | Accumulator cap to ×1.1 |
 | 6 | Complete the bonus quest 5 times | Quest reroll, once a week |
 | 7 | Complete both daily quests 10 times | Shop offers 4 items |
 | 8 | Prestige 2 times | Magnets appear in the shop |
-| 9 | Reach a new 12-day streak | Accumulator to +15% cap |
+| 9 | Reach a new 12-day streak | Accumulator also boosts gold |
 | 10 | Craft 6 items | Bonus quest buff award chance to 25% |
 | 11 | Complete the bonus quest 7 times | Bonus quest gold +20% |
-| 12 | Complete both daily quests 15 times | Accumulator to +20% cap |
+| 12 | Complete both daily quests 15 times | Accumulator cap to ×1.15 |
 | 13 | Complete the bonus quest 10 times | Bonus quest buff award chance to 30% |
-| 14 | Prestige 4 times | Accumulator also boosts gold |
+| 14 | Prestige 4 times | Accumulator cap to ×1.2 |
 | 15 | Loot 3 items from dungeons | Dungeons bigger by 1 branching |
 | 16 | Reach a new 16-day streak | Buffs last 4 days |
 | 17 | Refine 5 items to Superior | Refining can skip to Superior (10%) |
@@ -438,18 +438,14 @@ Milestones aren't affected by prestiging. They're supposed to be long-term goals
 
 ### Streak accumulator
 
-Unlocked by the first milestone and charges **1% per day**, up to a cap, and is lost when the streak breaks. 
-It adds to your XP bonus, so it's worth most early on, when you own few items.
+Unlocked by the first milestone and charges **1% per day**, up to a cap, and is lost when the streak breaks. Stat bonuses from the accumulator are multiplicative with your other stat sources.
 
 Streak accumulator has to be progressively charged, so **it starts from 1 charge on the day you unlock it**, 
 even if you already have a long streak going — the same rule every milestone objective follows.
 The same applies when a cap raise is unlocked — it won't jump up in charges by more than 1 a day.
 
-Once milestone #14 is done and its 15 magnets are found,
-the same charge that gives you XP bonus is added to your **gold** bonus as well. 
-You can see the current charge under **Streak accumulator** in the panel, below your items.
-While an upgrade is in progress, the magnets you have toward it are counted on the line beneath it, 
-prefixed with what that upgrade gives — **Faster charging**, or **Gold bonus** for the last one.
+Once milestone #9 is done and its 5 magnets are found, the same charge multiplies your **gold** bonus as well.
+You can see the current charge under **Streak accumulator** in the CollectQuest window, below your items, along with how many more days of reviewing it needs to be full — counting today, if you haven't reviewed yet.
 
 ### Temporary buffs
 
@@ -478,15 +474,15 @@ Temporary buffs stay active after prestiging.
 
 ### Magnets
 
-Magnets upgrade the accumulator. Each of the first three caps the track grants opens a faster
-charge rate; the fourth upgrade is the closing one and changes what the charge does instead:
+Magnets upgrade the accumulator. The cap raises from milestones #5, #12 and #14 each open a faster
+charge rate, and milestone #9 opens one that widens the charge to gold. They're collected in this order:
 
 | Unlocked by | Magnets needed | What it does |
 |---|---|---|
-| Accumulator to +10% cap | 3 | charges 1.5% per day |
-| Accumulator to +15% cap | 5 | charges 2% per day |
-| Accumulator to +20% cap | 10 | charges 2.5% per day |
-| Milestone #14 | 15 | the charge also counts as **gold** bonus |
+| Accumulator cap to ×1.1 | 3 | charges 1.5% per day |
+| Accumulator also boosts gold | 5 | the charge also multiplies **gold** bonus |
+| Accumulator cap to ×1.15 | 10 | charges 2% per day |
+| Accumulator cap to ×1.2 | 15 | charges 2.5% per day |
 
 **Magnets only turn up while an upgrade is in progress.** With nothing to collect for, they stop
 appearing — including in the gaps between filling one upgrade and the track unlocking the next.

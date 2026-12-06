@@ -113,11 +113,14 @@ check("the streak upgrade adds to the items", picked(d, "streak_reward_bonus_per
 d = save(owned_collectibles=ITEMS)
 ms = milestones.get_state(d)
 ms.update(started="y", active=2, accumulator_percent=4.0)
-check("the accumulator adds to XP only",
-      picked(d, "xp_bonus_percent", "gold_bonus_percent"), (7, 0))
-ms.update(active=15, magnet_stage=len(milestones.MAGNET_STAGES))
-check("and to gold once the last magnet stage is done",
-      picked(d, "xp_bonus_percent", "gold_bonus_percent"), (7, 4))
+# 3% XP from the items, times 1.04: 7.12, shown to one decimal.
+check("the accumulator multiplies XP only",
+      picked(d, "xp_bonus_percent", "gold_bonus_percent"), (7.1, 0))
+check("shown half up", stats._compounded(145.25, 20), 145.3)
+check("left exact without the accumulator", stats._compounded(1.25, 0), 1.25)
+ms.update(active=10, magnet_stage=2)
+check("and gold once the gold magnet stage is done",
+      picked(d, "xp_bonus_percent", "gold_bonus_percent"), (7.1, 4))
 
 d = save(**{dungeon.KEY_SEARCH_REVIEWS: dungeon.PITY_FLOOR_REVIEWS - 1})
 check("no discovery pity below the floor", picked(d, "dungeon_discover_percent"), (0,))

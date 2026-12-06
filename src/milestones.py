@@ -3,6 +3,7 @@
 from progress by `granted_value`, never stored, so nothing is granted twice."""
 from __future__ import annotations
 
+import math
 import random
 from typing import Any
 
@@ -25,7 +26,7 @@ _DERIVED = (OBJ_STREAK,)
 # (objective, target, reward label), in chain order. Labels are derived, so they can't go stale.
 
 LADDER: tuple[dict[str, Any], ...] = (
-    {"objective": OBJ_STREAK, "target": 4, "reward": "Streak accumulator, +5% cap",
+    {"objective": OBJ_STREAK, "target": 4, "reward": "Streak accumulator, ×1.05 cap",
      "grants": {"accumulator_cap_percent": 5}},
     {"objective": OBJ_BONUS_QUEST, "target": 3, "reward": "Bonus quest XP +15%",
      "grants": {"bonus_quest_xp_percent": 15}},
@@ -33,7 +34,7 @@ LADDER: tuple[dict[str, Any], ...] = (
      "grants": {"targeted_craft": True}},
     {"objective": OBJ_STREAK, "target": 8, "reward": "Bonus quest can award buffs (20%)",
      "grants": {"buff_drop_percent": 20}},
-    {"objective": OBJ_CRAFT, "target": 3, "reward": "Accumulator → +10% cap",
+    {"objective": OBJ_CRAFT, "target": 3, "reward": "Accumulator cap → ×1.1",
      "grants": {"accumulator_cap_percent": 10}},
     {"objective": OBJ_BONUS_QUEST, "target": 5, "reward": "Quest reroll, once a week",
      "grants": {"quest_reroll": True}},
@@ -41,18 +42,18 @@ LADDER: tuple[dict[str, Any], ...] = (
      "grants": {"shop_slots": 4}},
     {"objective": OBJ_PRESTIGE, "target": 2, "reward": "Magnets appear in the shop",
      "grants": {"magnets_in_shop": True}},
-    {"objective": OBJ_STREAK, "target": 12, "reward": "Accumulator → +15% cap",
-     "grants": {"accumulator_cap_percent": 15}},
+    {"objective": OBJ_STREAK, "target": 12, "reward": "Accumulator also boosts gold",
+     "grants": {"accumulator_gold_stage": True}},
     {"objective": OBJ_CRAFT, "target": 6, "reward": "Bonus quest buff award chance → 25%",
      "grants": {"buff_drop_percent": 25}},
     {"objective": OBJ_BONUS_QUEST, "target": 7, "reward": "Bonus quest gold +20%",
      "grants": {"bonus_quest_gold_percent": 20}},
-    {"objective": OBJ_BOTH_QUESTS, "target": 15, "reward": "Accumulator → +20% cap",
-     "grants": {"accumulator_cap_percent": 20}},
+    {"objective": OBJ_BOTH_QUESTS, "target": 15, "reward": "Accumulator cap → ×1.15",
+     "grants": {"accumulator_cap_percent": 15}},
     {"objective": OBJ_BONUS_QUEST, "target": 10, "reward": "Bonus quest buff award chance → 30%",
      "grants": {"buff_drop_percent": 30}},
-    {"objective": OBJ_PRESTIGE, "target": 4, "reward": "Accumulator also boosts gold",
-     "grants": {"accumulator_gold_stage": True}},
+    {"objective": OBJ_PRESTIGE, "target": 4, "reward": "Accumulator cap → ×1.2",
+     "grants": {"accumulator_cap_percent": 20}},
     {"objective": OBJ_LOOT, "target": 3, "reward": "Dungeons bigger by 1 branching",
      "grants": {"dungeon_extra_branchings": 1}},
     {"objective": OBJ_STREAK, "target": 16, "reward": "Buffs last 4 days",
@@ -74,13 +75,13 @@ ACCUMULATOR_RATE_PERCENT_PER_DAY = 1.0
 
 # --- Magnets -------------------------------------------------------------------------------------
 
-# The track raises the accumulator's ceiling and the first three stages its rate, keeping
-# time-to-fill roughly constant. The fourth (granted by #14) widens the charge into Gold %.
+# Cap stages raise the rate, keeping time-to-fill about constant; the second (#9) adds Gold %.
+# Counts go by position, so a save's finished-stage count still matches the magnets it paid.
 MAGNET_STAGES: tuple[dict[str, Any], ...] = (
     {"cap": 10, "magnets": 3, "rate": 1.5},
-    {"cap": 15, "magnets": 5, "rate": 2.0},
-    {"cap": 20, "magnets": 10, "rate": 2.5},
-    {"grant": "accumulator_gold_stage", "magnets": 15, "gold": True},
+    {"grant": "accumulator_gold_stage", "magnets": 5, "gold": True},
+    {"cap": 15, "magnets": 10, "rate": 2.0},
+    {"cap": 20, "magnets": 15, "rate": 2.5},
 )
 
 # The bonus quest rolls it on completion. The shop draws its Magnet by weight instead
@@ -117,7 +118,7 @@ def magnets_held(data: dict[str, Any]) -> int:
 
 def accumulator_rate_percent_per_day(data: dict[str, Any]) -> float:
     """How fast the accumulator charges: the base rate, or the last completed stage that sets one
-    (the fourth sets none)."""
+    (the gold stage sets none)."""
     done = magnet_stage_index(data)
     rate = ACCUMULATOR_RATE_PERCENT_PER_DAY
     for stage in MAGNET_STAGES[:done]:
@@ -127,11 +128,11 @@ def accumulator_rate_percent_per_day(data: dict[str, Any]) -> float:
 
 
 def stage_completed_message(stage: dict[str, Any]) -> str:
-    """What to announce when a Magnet stage completes. Shared by both notification sites; the fourth
+    """What to announce when a Magnet stage completes. Shared by both notification sites; the gold
     stage has no "rate" key."""
-    rate = stage.get("rate")
-    if rate:
-        return f"Accumulator now charges {float(rate):g}%/day!"
+    if stage.get("rate"):
+        # No %/day figure: beside the panel's ×-multiplier it reads as additive.
+        return "Accumulator now charges faster!"
     if stage.get("gold"):
         return "Accumulator now boosts gold as well as XP!"
     return "Accumulator upgraded!"
@@ -146,14 +147,57 @@ def stage_payoff_label(stage: dict[str, Any]) -> str:
     return "Accumulator upgrade"
 
 
+def accumulator_days_to_full(data: dict[str, Any]) -> int:
+    """Days of unbroken streak until the charge reaches the cap; 0 when already full. Exact, since
+    the charge rises by the rate each day."""
+    left = accumulator_cap_percent(data) - accumulator_percent(data)
+    if left <= 0:
+        return 0
+    # Rounded first, so float noise like 4.0000001 can't add a day.
+    return math.ceil(round(left / accumulator_rate_percent_per_day(data), 6))
+
+
+def accumulator_waits_on_today(data: dict[str, Any], col: Any = None) -> bool:
+    """Whether today's first review would still raise the charge: the streak ended yesterday and
+    limits it, so today is one of the days accumulator_days_to_full counts."""
+    today_ep = _today_epoch(col)
+    if not today_ep or (data.get("current_streak_end_date") or 0) != today_ep - streak.DAY_SEC:
+        return False
+    days = streak.get_display_streak_days(data, today_ep)
+    after = _charge_for_cap(
+        get_state(data), accumulator_cap_percent(data), accumulator_rate_percent_per_day(data),
+        days + 1, today_ep,
+    )
+    return after > accumulator_percent(data) + 1e-9
+
+
+def accumulator_note(data: dict[str, Any], col: Any = None) -> str:
+    """The panel's charging note: "fully charged", "full after today's reviews", "full tomorrow" or
+    "full in N days"."""
+    days = accumulator_days_to_full(data)
+    if days == 0:
+        return "fully charged"
+    if accumulator_waits_on_today(data, col):
+        days -= 1  # today's review is the first of them
+    if days == 0:
+        return "full after today's reviews"
+    return "full tomorrow" if days == 1 else f"full in {days} days"
+
+
+def multiplier_label(percent: float) -> str:
+    """An accumulator charge as the multiplier it applies: 20 → "×1.2"."""
+    return f"×{round(1 + percent / 100, 4):g}"
+
+
 def accumulator_boosts_gold(data: dict[str, Any]) -> bool:
-    """Whether the accumulator pays into Gold % as well as XP %. The last Magnet stage grants it."""
+    """Whether the accumulator pays into Gold % as well as XP %. Its gold Magnet stage grants it."""
     done = magnet_stage_index(data)
     return any(stage.get("gold") for stage in MAGNET_STAGES[:done])
 
 
 def accumulator_gold_percent(data: dict[str, Any]) -> float:
-    """The accumulator's contribution to Gold %: the same charge as XP, or nothing until stage 4."""
+    """The accumulator's contribution to Gold %: the same charge as XP, or nothing until its gold
+    stage."""
     return accumulator_percent(data) if accumulator_boosts_gold(data) else 0.0
 
 
@@ -540,7 +584,11 @@ def _carry_cap_raise(
     """Restart the ramp when the cap rises, carrying what was earned as of yesterday under the old
     cap (wiki: Streak accumulator)."""
     last_cap = int(_stored_number(ms, "accumulator_cap_seen"))
-    if cap <= last_cap:
+    if cap < last_cap:
+        # A rebalance lowered it: follow it down, so raising it back ramps rather than refills.
+        ms["accumulator_cap_seen"] = cap
+        return
+    if cap == last_cap:
         return
     if last_cap > 0:
         ms["accumulator_base_percent"] = _charge_for_cap(
