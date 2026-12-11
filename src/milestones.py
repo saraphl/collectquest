@@ -3,7 +3,6 @@
 from progress by `granted_value`, never stored, so nothing is granted twice."""
 from __future__ import annotations
 
-import math
 import random
 from typing import Any
 
@@ -26,7 +25,7 @@ _DERIVED = (OBJ_STREAK,)
 # (objective, target, reward label), in chain order. Labels are derived, so they can't go stale.
 
 LADDER: tuple[dict[str, Any], ...] = (
-    {"objective": OBJ_STREAK, "target": 4, "reward": "Streak accumulator, ×1.05 cap",
+    {"objective": OBJ_STREAK, "target": 4, "reward": "Streak accumulator, +5% cap",
      "grants": {"accumulator_cap_percent": 5}},
     {"objective": OBJ_BONUS_QUEST, "target": 3, "reward": "Bonus quest XP +15%",
      "grants": {"bonus_quest_xp_percent": 15}},
@@ -34,7 +33,7 @@ LADDER: tuple[dict[str, Any], ...] = (
      "grants": {"targeted_craft": True}},
     {"objective": OBJ_STREAK, "target": 8, "reward": "Bonus quest can award buffs (20%)",
      "grants": {"buff_drop_percent": 20}},
-    {"objective": OBJ_CRAFT, "target": 3, "reward": "Accumulator cap → ×1.1",
+    {"objective": OBJ_CRAFT, "target": 3, "reward": "Accumulator → +10% cap",
      "grants": {"accumulator_cap_percent": 10}},
     {"objective": OBJ_BONUS_QUEST, "target": 5, "reward": "Quest reroll, once a week",
      "grants": {"quest_reroll": True}},
@@ -48,11 +47,11 @@ LADDER: tuple[dict[str, Any], ...] = (
      "grants": {"buff_drop_percent": 25}},
     {"objective": OBJ_BONUS_QUEST, "target": 7, "reward": "Bonus quest gold +20%",
      "grants": {"bonus_quest_gold_percent": 20}},
-    {"objective": OBJ_BOTH_QUESTS, "target": 15, "reward": "Accumulator cap → ×1.15",
+    {"objective": OBJ_BOTH_QUESTS, "target": 15, "reward": "Accumulator → +15% cap",
      "grants": {"accumulator_cap_percent": 15}},
     {"objective": OBJ_BONUS_QUEST, "target": 10, "reward": "Bonus quest buff award chance → 30%",
      "grants": {"buff_drop_percent": 30}},
-    {"objective": OBJ_PRESTIGE, "target": 4, "reward": "Accumulator cap → ×1.2",
+    {"objective": OBJ_PRESTIGE, "target": 4, "reward": "Accumulator → +20% cap",
      "grants": {"accumulator_cap_percent": 20}},
     {"objective": OBJ_LOOT, "target": 3, "reward": "Dungeons bigger by 1 branching",
      "grants": {"dungeon_extra_branchings": 1}},
@@ -130,9 +129,9 @@ def accumulator_rate_percent_per_day(data: dict[str, Any]) -> float:
 def stage_completed_message(stage: dict[str, Any]) -> str:
     """What to announce when a Magnet stage completes. Shared by both notification sites; the gold
     stage has no "rate" key."""
-    if stage.get("rate"):
-        # No %/day figure: beside the panel's ×-multiplier it reads as additive.
-        return "Accumulator now charges faster!"
+    rate = stage.get("rate")
+    if rate:
+        return f"Accumulator now charges {float(rate):g}%/day!"
     if stage.get("gold"):
         return "Accumulator now boosts gold as well as XP!"
     return "Accumulator upgraded!"
@@ -145,48 +144,6 @@ def stage_payoff_label(stage: dict[str, Any]) -> str:
     if stage.get("gold"):
         return "Gold bonus"
     return "Accumulator upgrade"
-
-
-def accumulator_days_to_full(data: dict[str, Any]) -> int:
-    """Days of unbroken streak until the charge reaches the cap; 0 when already full. Exact, since
-    the charge rises by the rate each day."""
-    left = accumulator_cap_percent(data) - accumulator_percent(data)
-    if left <= 0:
-        return 0
-    # Rounded first, so float noise like 4.0000001 can't add a day.
-    return math.ceil(round(left / accumulator_rate_percent_per_day(data), 6))
-
-
-def accumulator_waits_on_today(data: dict[str, Any], col: Any = None) -> bool:
-    """Whether today's first review would still raise the charge: the streak ended yesterday and
-    limits it, so today is one of the days accumulator_days_to_full counts."""
-    today_ep = _today_epoch(col)
-    if not today_ep or (data.get("current_streak_end_date") or 0) != today_ep - streak.DAY_SEC:
-        return False
-    days = streak.get_display_streak_days(data, today_ep)
-    after = _charge_for_cap(
-        get_state(data), accumulator_cap_percent(data), accumulator_rate_percent_per_day(data),
-        days + 1, today_ep,
-    )
-    return after > accumulator_percent(data) + 1e-9
-
-
-def accumulator_note(data: dict[str, Any], col: Any = None) -> str:
-    """The panel's charging note: "fully charged", "full after today's reviews", "full tomorrow" or
-    "full in N days"."""
-    days = accumulator_days_to_full(data)
-    if days == 0:
-        return "fully charged"
-    if accumulator_waits_on_today(data, col):
-        days -= 1  # today's review is the first of them
-    if days == 0:
-        return "full after today's reviews"
-    return "full tomorrow" if days == 1 else f"full in {days} days"
-
-
-def multiplier_label(percent: float) -> str:
-    """An accumulator charge as the multiplier it applies: 20 → "×1.2"."""
-    return f"×{round(1 + percent / 100, 4):g}"
 
 
 def accumulator_boosts_gold(data: dict[str, Any]) -> bool:

@@ -397,20 +397,20 @@ The `CollectQuest` panel shows the one you're on. The `▸` button beside it ope
 
 | # | Goal | Reward |
 |---|---|---|
-| 1 | Reach a new 4-day streak | Streak accumulator, ×1.05 cap |
+| 1 | Reach a new 4-day streak | Streak accumulator, +5% cap |
 | 2 | Complete the bonus quest 3 times | Bonus quest XP +15% |
 | 3 | Complete both daily quests 5 times | Craft gem-only items first |
 | 4 | Reach a new 8-day streak | Bonus quest can award buffs (20%) |
-| 5 | Craft 3 items | Accumulator cap to ×1.1 |
+| 5 | Craft 3 items | Accumulator to +10% cap |
 | 6 | Complete the bonus quest 5 times | Quest reroll, once a week |
 | 7 | Complete both daily quests 10 times | Shop offers 4 items |
 | 8 | Prestige 2 times | Magnets appear in the shop |
 | 9 | Reach a new 12-day streak | Accumulator also boosts gold |
 | 10 | Craft 6 items | Bonus quest buff award chance to 25% |
 | 11 | Complete the bonus quest 7 times | Bonus quest gold +20% |
-| 12 | Complete both daily quests 15 times | Accumulator cap to ×1.15 |
+| 12 | Complete both daily quests 15 times | Accumulator to +15% cap |
 | 13 | Complete the bonus quest 10 times | Bonus quest buff award chance to 30% |
-| 14 | Prestige 4 times | Accumulator cap to ×1.2 |
+| 14 | Prestige 4 times | Accumulator to +20% cap |
 | 15 | Loot 3 items from dungeons | Dungeons bigger by 1 branching |
 | 16 | Reach a new 16-day streak | Buffs last 4 days |
 | 17 | Refine 5 items to Superior | Refining can skip to Superior (10%) |
@@ -445,7 +445,7 @@ even if you already have a long streak going — the same rule every milestone o
 The same applies when a cap raise is unlocked — it won't jump up in charges by more than 1 a day.
 
 Once milestone #9 is done and its 5 magnets are found, the same charge multiplies your **gold** bonus as well.
-You can see the current charge under **Streak accumulator** in the CollectQuest window, below your items, along with how many more days of reviewing it needs to be full — counting today, if you haven't reviewed yet.
+You can see the current charge under **Streak accumulator** in the CollectQuest window, below your items.
 
 ### Temporary buffs
 
@@ -479,10 +479,10 @@ charge rate, and milestone #9 opens one that widens the charge to gold. They're 
 
 | Unlocked by | Magnets needed | What it does |
 |---|---|---|
-| Accumulator cap to ×1.1 | 3 | charges 1.5% per day |
+| Accumulator to +10% cap | 3 | charges 1.5% per day |
 | Accumulator also boosts gold | 5 | the charge also multiplies **gold** bonus |
-| Accumulator cap to ×1.15 | 10 | charges 2% per day |
-| Accumulator cap to ×1.2 | 15 | charges 2.5% per day |
+| Accumulator to +15% cap | 10 | charges 2% per day |
+| Accumulator to +20% cap | 15 | charges 2.5% per day |
 
 **Magnets only turn up while an upgrade is in progress.** With nothing to collect for, they stop
 appearing — including in the gaps between filling one upgrade and the track unlocking the next.

@@ -9,6 +9,7 @@ Exit 1 = a check failed.
 import importlib
 import os
 import pathlib
+import re
 import sys
 import types
 
@@ -177,6 +178,16 @@ for for_panel in (False, True):
     count = f"{len(ITEMS)}/{len(shop.catalog(d))}"
     check(f"{where}: Items keeps only its count",
           (texts[items_at + 1].strip(), [t for t in texts[items_at + 2:] if "%" in t]), (count, []))
+
+d = save(owned_collectibles=ITEMS)
+milestones.get_state(d).update(started="y", active=2, accumulator_percent=4.0)
+texts = [re.sub("<[^>]+>", "", t).replace("&nbsp;", " ").strip() for t in panel_texts(d)]
+at = texts.index("Streak accumulator")
+check("accumulator: the gray line, then the charge", texts[at + 1:at + 3],
+      ["This bonus is multiplicative with your stats.", "+4 of +5% XP  (charging +1%/day)"])
+milestones.get_state(d)["accumulator_percent"] = 5 - 1e-9
+texts = [re.sub("<[^>]+>", "", t).replace("&nbsp;", " ").strip() for t in panel_texts(d)]
+check("a hair under the cap reads full", texts[at + 2], "+5% XP  (fully charged)")
 
 print("\nopening size")
 docks = importlib.import_module("cq.src.ui.docks")
