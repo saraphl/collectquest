@@ -495,6 +495,11 @@ def show_options_dialog(
     set_hover_tip(cb_dock, "Use dockable Progress/Shop panels instead of popup dialogs. Disable for the classic popup behavior.")
     cb_dock.stateChanged.connect(lambda s: _save_bottom_bar_opt("use_dock_panels", s == _checked))
     layout.addWidget(cb_dock)
+    cb_dungeon_hl = QCheckBox("Highlight the Dungeon button when it needs you")
+    cb_dungeon_hl.setChecked(opts.get("dungeon_highlight", True))
+    set_hover_tip(cb_dungeon_hl, "Outline the Dungeon button in orange when there's a branching pathway, a gem scrambler or a treasure waiting.")
+    cb_dungeon_hl.stateChanged.connect(lambda s: _save_bottom_bar_opt("dungeon_highlight", s == _checked))
+    layout.addWidget(cb_dungeon_hl)
 
     # ===== Notifications =====
     layout = _add_page(nav, stack, "Notifications")

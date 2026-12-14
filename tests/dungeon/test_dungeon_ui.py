@@ -837,6 +837,23 @@ for label, state in (("a branching pending", busy), ("an unclaimed treasure", tr
             FAILS.append(f"attention color, {label}, {theme}")
             print(f"         {st}")
 
+off = fresh(dungeon_highlight=False); off["dungeon"] = copy.deepcopy(busy["dungeon"])
+st = dungeon_style(off, True)
+ok = ("border: 1px solid" not in st and ui_constants._ATTENTION_COLOR_DARK not in st
+      and ui_constants._ATTENTION_COLOR_LIGHT not in st)
+print(f"  {'ok  ' if ok else 'FAIL'} no outline or color with the highlight switched off in Options")
+if not ok: FAILS.append("outline shown with dungeon_highlight off")
+use(off)
+w = statusbar.build_xp_bar_widget(noop, noop, data=off, on_dungeon_click=noop)
+btn = next(b for b in w.findChildren(QtWidgets.QPushButton) if b.text() == "Dungeon")
+ok = bool(btn.property(importlib.import_module("cq.src.ui.hover_tip")._TEXT_PROP))
+print(f"  {'ok  ' if ok else 'FAIL'} the waiting tip stays with the highlight off")
+if not ok: FAILS.append("waiting tip dropped with dungeon_highlight off")
+kept = storage.carry_prestige_keys({"dungeon_highlight": False}, storage._default_state())
+ok = kept["dungeon_highlight"] is False and "dungeon_highlight" in storage.PRESERVED_ON_WIPE_KEYS
+print(f"  {'ok  ' if ok else 'FAIL'} the highlight setting survives a wipe and a prestige")
+if not ok: FAILS.append("dungeon_highlight not carried over")
+
 # The palette accent must not be what marks it: that is the blue Anki already uses beside it.
 st = dungeon_style(busy, True)
 ok = "palette(highlight)" not in st

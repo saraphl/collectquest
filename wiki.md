@@ -507,7 +507,7 @@ one has to be finished before another entrance can be found.
 Inside, every answer has a **1 in 150** (a fifth of that for `Again`) chance for discovering branching pathways, but they can't show up before **30 reviews** (including `Again` at full value) have passed. A lucky roll during those reviews means the branching shows up as soon as the minimum is reached. This required minimum resets after each branching.
 
 Faster dungeon exploration speeds up both parts by the same amount (e.g. at +25% the wait is 24 reviews and the roll 1 in 120). Even with an increased chance, the minimum amount of reviews for progression will never go under 10.
-Once a branching is found, the `Dungeon` button on the bottom bar will get highlighted.
+Once a branching is found, the `Dungeon` button on the bottom bar will get highlighted. This can be turned off in `Options` → `Interface`.
 
 Difficulty moves both dungeon chances (finding an entrance and the next branching) and the wait between
 branchings by half as much as it moves XP: 15% faster on Casual, 15% slower on Heavy User.

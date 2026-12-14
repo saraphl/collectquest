@@ -220,13 +220,14 @@ def build_xp_bar_widget(
         style = _dungeon_style + " QPushButton { font-weight: bold; }"
         if dungeon_mod.is_blocked(data):
             # Needs the player (a branching, scrambler or treasure): outline and colored text, no
-            # fill, so the button keeps its shape.
-            accent = attention_color()
-            style += (
-                " QPushButton { border: 1px solid %s; border-radius: 3px; color: %s; }"
-                % (accent, accent)
-            )
-            set_hover_tip(dungeon_btn, "Your dungeon is waiting for you")
+            # fill, so the button keeps its shape. Options can turn the outline off, not the tip.
+            if data.get("dungeon_highlight", True):
+                accent = attention_color()
+                style += (
+                    " QPushButton { border: 1px solid %s; border-radius: 3px; color: %s; }"
+                    % (accent, accent)
+                )
+            set_hover_tip(dungeon_btn, "Dungeon is waiting for your input.")
         dungeon_btn.setStyleSheet(style)
         dungeon_btn.clicked.connect(on_dungeon_click)
 
