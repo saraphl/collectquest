@@ -843,12 +843,37 @@ ok = ("border: 1px solid" not in st and ui_constants._ATTENTION_COLOR_DARK not i
       and ui_constants._ATTENTION_COLOR_LIGHT not in st)
 print(f"  {'ok  ' if ok else 'FAIL'} no outline or color with the highlight switched off in Options")
 if not ok: FAILS.append("outline shown with dungeon_highlight off")
-use(off)
-w = statusbar.build_xp_bar_widget(noop, noop, data=off, on_dungeon_click=noop)
-btn = next(b for b in w.findChildren(QtWidgets.QPushButton) if b.text() == "Dungeon")
-ok = bool(btn.property(importlib.import_module("cq.src.ui.hover_tip")._TEXT_PROP))
-print(f"  {'ok  ' if ok else 'FAIL'} the waiting tip stays with the highlight off")
+def dungeon_tip(state):
+    use(state)
+    w = statusbar.build_xp_bar_widget(noop, noop, data=state, on_dungeon_click=noop)
+    btn = next(b for b in w.findChildren(QtWidgets.QPushButton) if b.text() == "Dungeon")
+    return btn.property(importlib.import_module("cq.src.ui.hover_tip")._TEXT_PROP)
+
+
+ok = bool(dungeon_tip(busy)) and dungeon_tip(off) == dungeon_tip(busy)
+print(f"  {'ok  ' if ok else 'FAIL'} the waiting tip stays with the highlight off: {dungeon_tip(off)!r}")
 if not ok: FAILS.append("waiting tip dropped with dungeon_highlight off")
+# The Options checkbox must write the same key the bar reads.
+use(fresh())
+grabbed = {}
+real_exec = QtWidgets.QDialog.exec
+
+
+def grab_options(self):
+    grabbed["d"] = self
+    return 0
+
+
+QtWidgets.QDialog.exec = grab_options
+importlib.import_module("cq.src.ui.options").show_options_dialog(None, noop)
+QtWidgets.QDialog.exec = real_exec
+cb = next(c for c in grabbed["d"].findChildren(QtWidgets.QCheckBox)
+          if c.text() == "Highlight the Dungeon button when it needs you")
+ticked = cb.isChecked()
+cb.setChecked(False)
+ok = ticked and STATE.get("dungeon_highlight") is False
+print(f"  {'ok  ' if ok else 'FAIL'} the Options checkbox starts ticked and unticking it saves the setting")
+if not ok: FAILS.append("Options checkbox doesn't save dungeon_highlight")
 kept = storage.carry_prestige_keys({"dungeon_highlight": False}, storage._default_state())
 ok = kept["dungeon_highlight"] is False and "dungeon_highlight" in storage.PRESERVED_ON_WIPE_KEYS
 print(f"  {'ok  ' if ok else 'FAIL'} the highlight setting survives a wipe and a prestige")

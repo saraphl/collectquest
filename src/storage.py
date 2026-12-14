@@ -289,7 +289,7 @@ def _default_state() -> dict[str, Any]:
         "bottom_ui_show_quests": False,
         "bottom_ui_invert_buttons": False,  # Swap Shop / CollectQuest order (right/left)
         "use_dock_panels": False,  # If True, use drag-and-drop side panels (experimental); else simple popup dialogs
-        "dungeon_highlight": True,  # outline the Dungeon button in orange while it waits on the player
+        "dungeon_highlight": True,  # outline and color the Dungeon button in orange while it waits on the player
         "notifications": {},  # kind -> False once switched off in Options; a missing kind is on
         "items_sort": "newest",  # the Items window's last picked sort (ui/items._SORTS)
         # Streak rewards

@@ -497,7 +497,7 @@ def show_options_dialog(
     layout.addWidget(cb_dock)
     cb_dungeon_hl = QCheckBox("Highlight the Dungeon button when it needs you")
     cb_dungeon_hl.setChecked(opts.get("dungeon_highlight", True))
-    set_hover_tip(cb_dungeon_hl, "Outline the Dungeon button in orange when there's a branching pathway, a gem scrambler or a treasure waiting.")
+    set_hover_tip(cb_dungeon_hl, "Outline the Dungeon button and color its text in orange when there's a branching pathway, a gem scrambler or a treasure waiting.")
     cb_dungeon_hl.stateChanged.connect(lambda s: _save_bottom_bar_opt("dungeon_highlight", s == _checked))
     layout.addWidget(cb_dungeon_hl)
 

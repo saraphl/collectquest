@@ -224,7 +224,7 @@ Available in the shop once you reach the listed level. Most can also turn up fro
 | Red potion IV | 35 | 280g | yes | +8% XP |
 | Blue potion II | 40 | 340g | yes | +2 XP per review |
 | Delver's ring | 40 | 360g | no | +18% faster dungeon exploration |
-| Epic hammer | 40 | 300g | yes | +12% gold |
+| Epic hammer | 40 | 300g | yes | +5g per level, +6% gold |
 | Snow banner | 40 | 350g | no | +20% 7-day streak reward, +8% gold |
 | Cudgel | 42 | 380g | yes | +18% shard luck, +5% XP |
 | Sword | 45 | 350g | yes | +16% gem luck |
@@ -274,12 +274,12 @@ level.
 | Lantern | 25 | +25% faster dungeon exploration |
 | Coin chest | 30 | +10g per level, +5% gold |
 | Sickle | 30 | +15% shard luck, +8% gem luck |
-| Steel spaulders | 35 | +4% XP, +3g per level |
+| Steel spaulders | 35 | +4% XP, +5g per level |
 | Oath ring | 35 | +15% 7-day streak reward, +5% XP |
 | Skull | 40 | +10% gold, +10% gem luck |
 | Prism | 40 | Lets you trade gems in the shop |
 | Golden key | 45 | 2 free restocks per day instead of 1 |
-| Trophy cup | 50 | +15% gold |
+| Trophy cup | 50 | +6g per level, +8% gold |
 | Void's eye | 50 | +6% XP, +6% gold, +10% gem luck |
 | Blue shield | 55 | +40% gem luck |
 | Palm tree | 60 | +18g per level |
