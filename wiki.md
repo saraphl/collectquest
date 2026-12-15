@@ -526,12 +526,12 @@ A branching offers **2 or 3 pathways** and gives 110 XP for being found. Once [r
 
 | Pathway | What it offers | How often it appears |
 |---|---|---|
-| Gold | 25–45 gold | 65% |
-| Gems | usually 1 or 2 gems | 65% |
-| Gold & gems | 15–30 gold, and often a gem | 57% |
+| Gold | 25–45 gold | 75% |
+| Gems | usually 1 or 2 gems | 55% |
+| Gold & gems | 15–30 gold, and often a gem | 51% |
 | Shards | usually 1 or 2 [shards](#refinement-shards) | 50%, once refinement is unlocked |
 | Unmarked path | a random reward, or nothing | 46% |
-| Unknown item | an item, named only at the treasure | 17% |
+| Unknown item | an item, named only at the treasure | 22% |
 
 **The amounts are decided the moment the branching appears.**
 [Temporary buffs](#temporary-buffs) work the same way — what the button showed is what the treasure

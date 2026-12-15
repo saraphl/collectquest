@@ -81,14 +81,14 @@ PATH_ICONS = {
     PATH_UNIQUE: "dungeon/unique_item_path.png",
 }
 
-# Two or three paths per branching, 50:50, drawn by weight without replacement, so Unique shows on
-# about 17% of branchings rather than 6%.
+# Two or three paths per branching, 50:50, drawn by weight without replacement. While Unique can show:
+# Gold on about 75% of branchings, Gems 55%, Gold & gems 51%, Unmarked 46% and Unique 22%.
 PATH_WEIGHTS = {
-    PATH_GOLD: 5,
-    PATH_GEMS: 5,
-    PATH_GOLD_GEMS: 4,
-    PATH_UNMARKED: 3,
-    PATH_UNIQUE: 1,
+    PATH_GOLD: 16,
+    PATH_GEMS: 9,
+    PATH_GOLD_GEMS: 8,
+    PATH_UNMARKED: 7,
+    PATH_UNIQUE: 3,
 }
 
 # What an Unmarked path holds: more than a named path while the item slot is open, about half after

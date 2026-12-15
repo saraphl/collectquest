@@ -109,9 +109,9 @@ def _path_assembly_200k_branchings():
     seen = {k: 0 for k in dungeon.PATH_WEIGHTS}
     M = 200_000
     for _ in range(M):
-        for k in dungeon._draw_paths(random.choice((2, 3)), allow_unique=True):
+        for k in dungeon._draw_paths(random.choice(dungeon.PATHS_PER_BRANCHING), allow_unique=True):
             seen[k] += 1
-    for k, want in (("gold", 65), ("gems", 65), ("gold_gems", 57), ("unmarked", 46), ("unique", 17)):
+    for k, want in (("gold", 75), ("gems", 55), ("gold_gems", 51), ("unmarked", 46), ("unique", 22)):
         approx(f"{k} appears on ~{want}%", seen[k] / M * 100, want - 1.5, want + 1.5)
     # Display order is fixed however the draw came out, so the row reads the same every time.
     random.seed(6)
