@@ -108,10 +108,14 @@ def _path_assembly_200k_branchings():
     random.seed(5)
     seen = {k: 0 for k in dungeon.PATH_WEIGHTS}
     M = 200_000
+    twos = 0
     for _ in range(M):
-        for k in dungeon._draw_paths(random.choice(dungeon.PATHS_PER_BRANCHING), allow_unique=True):
+        kinds = dungeon._draw_paths(dungeon.roll_path_count(), allow_unique=True)
+        twos += len(kinds) == 2
+        for k in kinds:
             seen[k] += 1
-    for k, want in (("gold", 75), ("gems", 55), ("gold_gems", 51), ("unmarked", 46), ("unique", 22)):
+    approx("two paths on ~75%", twos / M * 100, 73.5, 76.5)
+    for k, want in (("gold", 83), ("gems", 39), ("gold_gems", 35), ("unmarked", 47), ("unique", 21)):
         approx(f"{k} appears on ~{want}%", seen[k] / M * 100, want - 1.5, want + 1.5)
     # Display order is fixed however the draw came out, so the row reads the same every time.
     random.seed(6)
@@ -294,7 +298,7 @@ def _only_a_taken_unique_path_closes_the_offer():
         for b in range(10):
             st["branchings_done"] = b + 1
             kinds = dungeon._draw_paths(
-                random.choice(dungeon.PATHS_PER_BRANCHING),
+                dungeon.roll_path_count(),
                 allow_unique=dungeon.unique_offer_available(d),
             )
             offers = [dungeon._build_offer(k, d, []) for k in kinds]

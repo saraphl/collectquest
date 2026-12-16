@@ -31,9 +31,9 @@ BRANCHING_FLOOR_MIN = 10
 # lands on the first review that meets the floor.
 KEY_FOUND_AHEAD = "found_ahead"
 
-# How many pathways a branching offers, drawn 50:50. Named rather than inline because the window
-# reserves room for the most it can show, so a two-path screen is the same width as a three.
-PATHS_PER_BRANCHING = (2, 3)
+# How many pathways a branching offers, by weight: two pathways three times as often as three. The
+# window reserves room for the most it can show, so a two-path screen is the same width as a three.
+PATH_COUNT_WEIGHTS = {2: 3, 3: 1}
 # Once refinement is unlocked, a Shards pathway joins at this chance, on top of the others.
 SHARDS_PATH_PERCENT = 50
 
@@ -81,14 +81,14 @@ PATH_ICONS = {
     PATH_UNIQUE: "dungeon/unique_item_path.png",
 }
 
-# Two or three paths per branching, 50:50, drawn by weight without replacement. While Unique can show:
-# Gold on about 75% of branchings, Gems 55%, Gold & gems 51%, Unmarked 46% and Unique 22%.
+# Drawn by weight without replacement. While Unique can show: Gold on about 83% of branchings,
+# Gems 39%, Gold & gems 35%, Unmarked 47% and Unique 21%.
 PATH_WEIGHTS = {
-    PATH_GOLD: 16,
-    PATH_GEMS: 9,
-    PATH_GOLD_GEMS: 8,
-    PATH_UNMARKED: 7,
-    PATH_UNIQUE: 3,
+    PATH_GOLD: 29,
+    PATH_GEMS: 8,
+    PATH_GOLD_GEMS: 7,
+    PATH_UNMARKED: 10,
+    PATH_UNIQUE: 4,
 }
 
 # What an Unmarked path holds: more than a named path while the item slot is open, about half after
@@ -394,9 +394,14 @@ def auto_pick_order(data: dict[str, Any]) -> list[str]:
     return order
 
 
+def roll_path_count() -> int:
+    """How many pathways the next branching offers, before any Shards path."""
+    return random.choices(list(PATH_COUNT_WEIGHTS), weights=list(PATH_COUNT_WEIGHTS.values()))[0]
+
+
 def most_paths(data: dict[str, Any]) -> int:
     """The most pathways a branching can show: one more once the Shards path can join."""
-    return max(PATHS_PER_BRANCHING) + (1 if shop.refinement_unlocked(data) else 0)
+    return max(PATH_COUNT_WEIGHTS) + (1 if shop.refinement_unlocked(data) else 0)
 
 
 def pending(data: dict[str, Any]) -> dict[str, Any] | None:
@@ -801,7 +806,7 @@ def on_review(
     if "scrambler" not in state and random.random() * 100 < SCRAMBLER_PERCENT:
         state["scrambler_ahead"] = True
 
-    count = random.choice(PATHS_PER_BRANCHING)
+    count = roll_path_count()
     kinds = _draw_paths(
         count, allow_unique=unique_offer_available(data, level),
         allow_shards=shop.refinement_unlocked(data),

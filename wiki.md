@@ -522,16 +522,16 @@ Those are the chances per answer, before items, prestige upgrades, buffs and the
 
 ### Branching pathways
 
-A branching offers **2 or 3 pathways** and gives 110 XP for being found. Once [refinement](#refinement) is unlocked, a Shards pathway joins on top of them half the time, so a branching can then offer up to 4. Each pathway except "Unmarked path" shows exactly what reward it promises at the end before you take it.
+A branching offers **2 pathways**, or 3 a quarter of the time, and gives 110 XP for being found. Once [refinement](#refinement) is unlocked, a Shards pathway joins on top of them half the time, so a branching can then offer up to 4. Each pathway except "Unmarked path" shows exactly what reward it promises at the end before you take it.
 
 | Pathway | What it offers | How often it appears |
 |---|---|---|
-| Gold | 25–45 gold | 75% |
-| Gems | usually 1 or 2 gems | 55% |
-| Gold & gems | 15–30 gold, and often a gem | 51% |
+| Gold | 25–45 gold | 83% |
+| Gems | usually 1 or 2 gems | 39% |
+| Gold & gems | 15–30 gold, and often a gem | 35% |
 | Shards | usually 1 or 2 [shards](#refinement-shards) | 50%, once refinement is unlocked |
-| Unmarked path | a random reward, or nothing | 46% |
-| Unknown item | an item, named only at the treasure | 22% |
+| Unmarked path | a random reward, or nothing | 47% |
+| Unknown item | an item, named only at the treasure | 21% |
 
 **The amounts are decided the moment the branching appears.**
 [Temporary buffs](#temporary-buffs) work the same way — what the button showed is what the treasure

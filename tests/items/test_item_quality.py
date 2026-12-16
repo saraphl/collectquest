@@ -209,7 +209,7 @@ for label, bands, want in (("before refinement", 0, (0, 2, 3)), ("after", 1, (50
     shards = 0
     sizes = set()
     for _ in range(40000):
-        kinds = dungeon._draw_paths(random.choice(dungeon.PATHS_PER_BRANCHING), True,
+        kinds = dungeon._draw_paths(dungeon.roll_path_count(), True,
                                     allow_shards=bool(bands))
         shards += "shards" in kinds
         sizes.add(len(kinds))
