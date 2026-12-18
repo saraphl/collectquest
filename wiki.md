@@ -540,16 +540,18 @@ settled when you claim.
 
 **Unknown item** pathway doesn't reveal what the received item will be. It promises a unique item you don't own yet and haven't found earlier in the same dungeon. Once this pathway is chosen anywhere in the dungeon, more unknown item paths will stop appearing until the end of that dungeon. If an unknown item pathway is offered but declined, it can still appear again.
 
-**Unmarked path** is a gamble. A quarter of the time it awards nothing at all:
+**Unmarked path** is a gamble, and sometimes it awards nothing at all:
 
 | What it turns out to hold | Chance | Before refinement is unlocked |
 |---|---|---|
-| Nothing | 25% | 30% |
-| Gold | 16% | 19% |
-| Gems | 16% | 19% |
-| Gold & gems | 12.5% | 15% |
-| Shards | 16% | — |
-| Unknown item | 16% | 19% |
+| Nothing | 24.2% | 29.6% |
+| Gold | 15.2% | 18.5% |
+| Gems | 15.2% | 18.5% |
+| Gold & gems | 12.1% | 14.8% |
+| Shards | 15.2% | — |
+| Unknown item | 18.2% | 18.5% |
+
+After you own every dungeon item, or every one your level can drop, Unknown item slot is replaced by a **double reward**, at the same chance. It doubles one of the other rewards above (can't be nothing at that point).
 
 ### Gem scrambler
 

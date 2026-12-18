@@ -145,6 +145,11 @@ use(fresh(last_dungeon={"branchings": 3, "gold": 0, "gems": 0,
                         "picked": [{"kind": "unmarked", "outcome": "unique", "item": "slingshot_ii"},
                                    {"kind": "unique", "item": "mushroom"}]}))
 _, three = build("last dungeon, several items", lambda l: ui_dungeon.build_dungeon_content(l, noop))
+use(fresh(last_dungeon={"branchings": 1, "gold": 70, "gems": 0, "items": [],
+                        "picked": [{"kind": "unmarked", "outcome": "gold", "gold": 70, "doubled": True}]}))
+_, dbl = build("last dungeon, double reward", lambda l: ui_dungeon.build_dungeon_content(l, noop))
+if not any("Unmarked path (double: 70g)" in t for t in dbl):
+    FAILS.append(f"a double reward is not revealed as one: {dbl}")
 rows = [i for i, t in enumerate(three) if any(n in t for n in ("Slingshot", "Mushroom", "Poison"))
         and "Unknown item" not in t and "Unmarked" not in t]
 named = [three[i] for i in rows]

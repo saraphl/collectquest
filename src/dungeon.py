@@ -93,7 +93,7 @@ PATH_WEIGHTS = {
 }
 
 # What an Unmarked path holds: more than a named path while unowned items remain. Shards are left
-# out until refinement is unlocked, and the item once the pool is empty.
+# out until refinement is unlocked; the item's share becomes the double once the pool is empty.
 UNMARKED_NOTHING = "nothing"
 UNMARKED_WEIGHTS = {
     UNMARKED_NOTHING: 8,
@@ -103,6 +103,12 @@ UNMARKED_WEIGHTS = {
     PATH_SHARDS: 5,
     PATH_UNIQUE: 5,
 }
+# Added to the item's weight once Shards join, so they take their share from the other outcomes
+# rather than from the item.
+UNMARKED_UNIQUE_WITH_SHARDS = 1
+# Takes the item's weight while the pool is empty: another outcome, never nothing, paid twice over.
+UNMARKED_DOUBLE = "double"
+UNMARKED_DOUBLE_TIMES = 2
 
 # Base payouts before bonus stats: 35, 40.5 and 45 gold-equivalent (1 gem = GEM_COST_RANDOM gold),
 # so each currency path is a preference, never the wrong answer.
@@ -640,6 +646,17 @@ def _gem_multiplier(data: dict[str, Any]) -> int:
     return milestones.gem_reward_multiplier(data)
 
 
+def unmarked_weights(data: dict[str, Any], level: int = 0) -> dict[str, int]:
+    """What an Unmarked path can turn out to hold right now, by weight."""
+    shards = shop.refinement_unlocked(data)
+    weights = {k: v for k, v in UNMARKED_WEIGHTS.items() if k != PATH_SHARDS or shards}
+    if shards:
+        weights[PATH_UNIQUE] += UNMARKED_UNIQUE_WITH_SHARDS
+    if not item_available(data, level):
+        weights[UNMARKED_DOUBLE] = weights.pop(PATH_UNIQUE)
+    return weights
+
+
 def _build_offer(kind: str, data: dict[str, Any], owned: list, level: int = 0) -> dict[str, Any]:
     """One path resolved into the numbers its button shows. Fixed at discovery, buffs included and
     the item's tier by `level`, since the preview must be what's paid. Gem colors are the exception:
@@ -651,15 +668,23 @@ def _build_offer(kind: str, data: dict[str, Any], owned: list, level: int = 0) -
             offer["item"] = _weighted_choice({c["id"]: int(c.get("weight", 1)) for c in pool})
         return offer
     if kind == PATH_UNMARKED:
-        outcome = _weighted_choice(
-            {k: v for k, v in UNMARKED_WEIGHTS.items()
-             if (k != PATH_UNIQUE or item_available(data, level))
-             and (k != PATH_SHARDS or shop.refinement_unlocked(data))}
-        )
+        weights = unmarked_weights(data, level)
+        outcome = _weighted_choice(weights)
+        doubled = outcome == UNMARKED_DOUBLE
+        if doubled:
+            outcome = _weighted_choice(
+                {k: v for k, v in weights.items() if k not in (UNMARKED_NOTHING, UNMARKED_DOUBLE)}
+            )
         offer["outcome"] = outcome
         if outcome != UNMARKED_NOTHING:
             offer.update(_build_offer(outcome, data, owned, level))
             offer["kind"] = PATH_UNMARKED
+        if doubled:
+            # The final amounts, buffs included, so a double is exactly twice a normal path.
+            for key in ("gold", "gems", "shards"):
+                if offer.get(key):
+                    offer[key] *= UNMARKED_DOUBLE_TIMES
+            offer["doubled"] = True
         return offer
 
     if kind == PATH_SHARDS:

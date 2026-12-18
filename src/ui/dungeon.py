@@ -214,7 +214,8 @@ def _revealed(took: dict[str, Any], qualities: dict[str, int]) -> str:
         return face
     if took.get("item"):
         return f"{face} ({_item_name(took['item'], qualities.get(took['item'], 0))})"
-    return f"{face} ({dungeon_mod.amounts_summary(took)})"
+    double = "double: " if took.get("doubled") else ""
+    return f"{face} ({double}{dungeon_mod.amounts_summary(took)})"
 
 
 def _add_loot(

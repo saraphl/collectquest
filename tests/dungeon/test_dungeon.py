@@ -131,13 +131,69 @@ def _unmarked_outcomes_200k_draws():
     print("\nunmarked outcomes, 200k draws")
     random.seed(7)
     M = 200_000
-    out = {}
-    for _ in range(M):
-        k = dungeon._weighted_choice(dungeon.UNMARKED_WEIGHTS)
-        out[k] = out.get(k, 0) + 1
-    for k, want in (("nothing", 25.0), ("gold", 15.6), ("gems", 15.6), ("gold_gems", 12.5),
-                    ("shards", 15.6), ("unique", 15.6)):
-        approx(f"unmarked {k} ~{want}%", out[k] / M * 100, want - 1.0, want + 1.0)
+    cases = (
+        ("refinement unlocked", dict(bands=1), (("nothing", 24.2), ("gold", 15.2), ("gems", 15.2),
+                                                ("gold_gems", 12.1), ("shards", 15.2), ("unique", 18.2))),
+        ("before refinement", {}, (("nothing", 29.6), ("gold", 18.5), ("gems", 18.5),
+                                   ("gold_gems", 14.8), ("unique", 18.5))),
+        ("every item owned", dict(bands=1, owned=[c["id"] for c in shop.loot_collectibles()]),
+         (("nothing", 24.2), ("gold", 15.2), ("gems", 15.2), ("gold_gems", 12.1), ("shards", 15.2),
+          ("double", 18.2))),
+        ("every item owned, before refinement", dict(owned=[c["id"] for c in shop.loot_collectibles()]),
+         (("nothing", 29.6), ("gold", 18.5), ("gems", 18.5), ("gold_gems", 14.8), ("double", 18.5))),
+    )
+    for label, kw, wants in cases:
+        d = fresh(owned=kw.get("owned"))
+        if kw.get("bands"):
+            d["prestige_upgrades"] = {"refinement": kw["bands"]}
+        weights = dungeon.unmarked_weights(d, 120)
+        check(f"{label}: outcomes", sorted(weights), sorted(k for k, _ in wants))
+        out = {}
+        for _ in range(M):
+            k = dungeon._weighted_choice(weights)
+            out[k] = out.get(k, 0) + 1
+        for k, want in wants:
+            approx(f"{label}: unmarked {k} ~{want}%", out.get(k, 0) / M * 100, want - 1.0, want + 1.0)
+    # And through the offer a branching actually builds.
+    d = fresh()
+    d["prestige_upgrades"] = {"refinement": 1}
+    d["dungeon"] = dungeon._new_dungeon()
+    n = 20_000
+    items = sum(dungeon._build_offer("unmarked", d, [], 120)["outcome"] == "unique" for _ in range(n))
+    approx("an Unmarked offer holds an item ~18.2%", items / n * 100, 16.7, 19.7)
+    check("and is never doubled while items remain",
+          any(dungeon._build_offer("unmarked", d, [], 120).get("doubled") for _ in range(3000)), False)
+
+
+def _the_double_reward():
+    print("\nthe double reward, once every item is owned")
+    random.seed(41)
+    d = fresh(owned=[c["id"] for c in shop.loot_collectibles()])
+    d["prestige_upgrades"] = {"refinement": 1}
+    d["dungeon"] = dungeon._new_dungeon()
+    n = 30_000
+    offers = [dungeon._build_offer("unmarked", d, d["owned_collectibles"], 120) for _ in range(n)]
+    doubles = [o for o in offers if o.get("doubled")]
+    approx("doubled ~18.2% of the time", len(doubles) / n * 100, 16.7, 19.7)
+    # Mid-run, the pool also empties when every tier 1 is owned and no tier 2 is reachable yet.
+    tier_ones = fresh(owned=[c["id"] for c in shop.loot_collectibles() if not c.get("tier_one")])
+    check("every tier 1 owned below Poison II's level: double", "double" in dungeon.unmarked_weights(tier_ones, 39),
+          True)
+    check("reaching it brings the item back",
+          ("unique" in (w := dungeon.unmarked_weights(tier_ones, 40)), "double" in w), (True, False))
+    check("a double is never nothing, an item or another double",
+          {o["outcome"] for o in doubles}, {"gold", "gems", "gold_gems", "shards"})
+    check("and always pays something", all(o.get("gold") or o.get("gems") or o.get("shards") for o in doubles),
+          True)
+    check("doubled gems and shards come in even counts",
+          all(o.get(k, 0) % 2 == 0 for o in doubles for k in ("gems", "shards")), True)
+    # Twice a normal Gold path's average, bonuses included.
+    plain = [dungeon._build_offer("gold", d, d["owned_collectibles"], 120)["gold"] for _ in range(n)]
+    gold = [o["gold"] for o in doubles if o["outcome"] == "gold"]
+    approx("doubled gold ~2x a Gold path", (sum(gold) / len(gold)) / (sum(plain) / n), 1.95, 2.05)
+    unit = lambda o: sum(o.get(k, 0) for k in ("gold", "gems", "shards"))
+    check("nothing is the only outcome that pays nothing",
+          all(unit(o) > 0 for o in offers if o["outcome"] != "nothing"), True)
 
 
 def _a_full_dungeon_driven_through_apply_one_review():
@@ -1350,6 +1406,7 @@ SECTIONS = [
     _tier_two_replaces_tier_one,
     _auto_pick,
     _auto_pick_runs_a_dungeon_with_nothing_pending,
+    _the_double_reward,
     _treasure_payout,
     _bonus_item,
     _milestone_15,
