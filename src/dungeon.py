@@ -47,7 +47,8 @@ BRANCHINGS_MAX = 6
 XP_BRANCHING = 110
 XP_TREASURE = 220
 
-# A tier 2 item brings a second, tier 1 item along this often, rolled with its quality at the treasure.
+# A treasure holding a tier 2 item brings one bonus tier 1 item along this often, rolled with the
+# items' qualities when the treasure is found.
 BONUS_ITEM_PERCENT = 33
 
 # --- Paths -------------------------------------------------------------------------------------
@@ -91,8 +92,8 @@ PATH_WEIGHTS = {
     PATH_UNIQUE: 4,
 }
 
-# What an Unmarked path holds: more than a named path while the item slot is open, about half after
-# it is spent. Shards are left out until refinement is unlocked, as the item is once it's spent.
+# What an Unmarked path holds: more than a named path while unowned items remain. Shards are left
+# out until refinement is unlocked, and the item once the pool is empty.
 UNMARKED_NOTHING = "nothing"
 UNMARKED_WEIGHTS = {
     UNMARKED_NOTHING: 8,
@@ -476,29 +477,36 @@ def picks(data: dict[str, Any]) -> list[dict[str, Any]]:
     return list(state.get("picked") or []) if state else []
 
 
-def item_taken(data: dict[str, Any]) -> bool:
-    """Whether this dungeon has already paid its one item, derived from the picks so it can't
+def found_items(data: dict[str, Any]) -> list[str]:
+    """The items this dungeon's picks hold, in pick order, derived from the picks so it can't
     disagree with them."""
-    for entry in picks(data):
-        if (entry.get("took") or {}).get("item"):
-            return True
-    return False
+    return [took["item"] for took in (e.get("took") or {} for e in picks(data)) if took.get("item")]
+
+
+def _line(c: dict[str, Any]) -> str:
+    """The tier 1 id an item shares with its tier 2, so both count as the same item."""
+    return c.get("tier_one") or c["id"]
+
+
+def _found_lines(found: list[str]) -> set[str]:
+    return {_line(c) for c in map(shop.get_collectible, found) if c}
 
 
 def unique_path_taken(data: dict[str, Any]) -> bool:
-    """Whether a Unique pathway has been taken (not item_taken, so Unique keeps being offered and
-    can't give away what an Unmarked path held)."""
+    """Whether a Unique pathway has been taken; only one per dungeon."""
     return any((entry.get("took") or {}).get("kind") == PATH_UNIQUE for entry in picks(data))
 
 
 def _loot_pool(data: dict[str, Any], level: int = 0) -> list[dict[str, Any]]:
-    """Unowned loot, one per item: tier 2 while it's unowned and `level` has reached it, else tier 1."""
+    """Unowned loot, one per item: tier 2 while it's unowned and `level` has reached it, else tier 1.
+    Items this dungeon has already found are left out, in either tier."""
     owned = set(data.get("owned_collectibles", []))
+    found = _found_lines(found_items(data))
     loot = shop.loot_collectibles()
     tier_two = {c["tier_one"]: c for c in loot if c.get("tier_one")}
     pool = []
     for c in loot:
-        if c.get("tier_one"):
+        if c.get("tier_one") or c["id"] in found:
             continue
         upper = tier_two.get(c["id"])
         if upper and upper["id"] not in owned and level >= shop.item_level(upper):
@@ -508,34 +516,39 @@ def _loot_pool(data: dict[str, Any], level: int = 0) -> list[dict[str, Any]]:
     return pool
 
 
-def _bonus_pool(data: dict[str, Any], tier_two: dict[str, Any]) -> list[dict[str, Any]]:
-    """Unowned tier 1 loot a tier 2 find can bring along: another item, no higher in level."""
+def _bonus_pool(data: dict[str, Any], found: list[str]) -> list[dict[str, Any]]:
+    """Unowned tier 1 loot the treasure's bonus can be: none of the `found` items, and no higher in
+    level than the highest tier 2 among them. Empty without a tier 2."""
+    tier_twos = [c for c in map(shop.get_collectible, found) if c and c.get("tier_one")]
+    if not tier_twos:
+        return []
     owned = set(data.get("owned_collectibles", []))
-    cap = shop.item_level(tier_two)
+    lines = _found_lines(found)
+    cap = max(shop.item_level(c) for c in tier_twos)
     return [
         c for c in shop.loot_collectibles()
-        if not c.get("tier_one") and c["id"] != tier_two["tier_one"] and c["id"] not in owned
+        if not c.get("tier_one") and c["id"] not in lines and c["id"] not in owned
         and shop.item_level(c) <= cap
     ]
 
 
-def _roll_bonus_item(data: dict[str, Any], c: dict[str, Any]) -> str | None:
-    """The tier 1 item a tier 2 find `c` brings along, or None."""
-    if not c.get("tier_one") or random.random() * 100 >= BONUS_ITEM_PERCENT:
+def _roll_bonus_item(data: dict[str, Any], found: list[str]) -> str | None:
+    """The one tier 1 item a treasure with a tier 2 among its `found` items brings along, or None."""
+    pool = _bonus_pool(data, found)
+    if not pool or random.random() * 100 >= BONUS_ITEM_PERCENT:
         return None
-    pool = _bonus_pool(data, c)
-    return _weighted_choice({b["id"]: int(b.get("weight", 1)) for b in pool}) if pool else None
+    return _weighted_choice({b["id"]: int(b.get("weight", 1)) for b in pool})
 
 
 def item_available(data: dict[str, Any], level: int = 0) -> bool:
-    """Whether an item can still be paid: the slot is unspent and the pool isn't empty."""
-    return not item_taken(data) and bool(_loot_pool(data, level))
+    """Whether another item can still be found: the pool isn't empty."""
+    return bool(_loot_pool(data, level))
 
 
 def unique_offer_available(data: dict[str, Any], level: int = 0) -> bool:
-    """Whether a Unique pathway may still be offered: yes even after the item is spent (it then pays
-    nothing), no only when the pool is empty."""
-    return not unique_path_taken(data) and bool(_loot_pool(data, level))
+    """Whether a Unique pathway may still be offered: not after one was taken, nor once the pool is
+    empty."""
+    return not unique_path_taken(data) and item_available(data, level)
 
 
 # --- Rolls -------------------------------------------------------------------------------------
@@ -633,9 +646,7 @@ def _build_offer(kind: str, data: dict[str, Any], owned: list, level: int = 0) -
     resolved when the treasure pays."""
     offer: dict[str, Any] = {"kind": kind}
     if kind == PATH_UNIQUE:
-        # No item when the dungeon has already paid its one - an unmarked path may have taken it
-        # without the player knowing. The offer still stands; the treasure reveals it as empty.
-        pool = [] if item_taken(data) else _loot_pool(data, level)
+        pool = _loot_pool(data, level)
         if pool:
             offer["item"] = _weighted_choice({c["id"]: int(c.get("weight", 1)) for c in pool})
         return offer
@@ -786,16 +797,18 @@ def on_review(
     # pathway is taken.
     if int(state.get("branchings_done", 0)) >= int(state.get("branchings_total", BRANCHINGS_MAX)):
         state["treasure"] = {"claimed": False}
-        # The item's quality and any bonus item are part of the reveal, so both roll the moment the
-        # room is found.
-        item = next((e["took"]["item"] for e in picks(data) if (e.get("took") or {}).get("item")), None)
-        c = shop.get_collectible(item) if item else None
-        if c is not None:
-            state["treasure"]["item_quality"] = shop.roll_loot_quality(c)
-            bonus = _roll_bonus_item(data, c)
-            if bonus:
-                state["treasure"]["bonus_item"] = bonus
-                state["treasure"]["bonus_quality"] = shop.roll_loot_quality(shop.get_collectible(bonus))
+        # The items' qualities and any bonus item are part of the reveal, so they roll the moment
+        # the room is found.
+        found_ids = found_items(data)
+        qualities = {
+            cid: shop.roll_loot_quality(c) for cid in found_ids if (c := shop.get_collectible(cid))
+        }
+        if qualities:
+            state["treasure"]["item_qualities"] = qualities
+        bonus = _roll_bonus_item(data, found_ids)
+        if bonus:
+            state["treasure"]["bonus_item"] = bonus
+            state["treasure"]["bonus_quality"] = shop.roll_loot_quality(shop.get_collectible(bonus))
         found["treasure"] = True
         found["xp"] = XP_TREASURE
         return found
@@ -898,11 +911,11 @@ def scrambler_summary(record: dict[str, Any]) -> str:
 
 
 def treasure_totals(data: dict[str, Any]) -> dict[str, Any]:
-    """What the picks add up to. Derived from `picked`, never stored - it is their sum."""
+    """What the picks add up to. Derived from `picked`, never stored - it is their sum. `items` is
+    [(id, quality), ...] in pick order."""
     gold = 0
     shard_count = 0
     gem_entries: list[tuple[int, bool]] = []
-    item: str | None = None
     for entry in picks(data):
         took = entry.get("took") or {}
         gold += int(took.get("gold") or 0)
@@ -910,17 +923,21 @@ def treasure_totals(data: dict[str, Any]) -> dict[str, Any]:
         gems = int(took.get("gems") or 0)
         if gems:
             gem_entries.append((gems, bool(took.get("most_needed"))))
-        if took.get("item"):
-            item = took["item"]
     treasure = (get_state(data) or {}).get("treasure") or {}
+    qualities = treasure.get("item_qualities") or {}
+    found = found_items(data)
+    items = []
+    for i, cid in enumerate(found):
+        # A treasure found before multiple items kept one quality, for its one item.
+        quality = qualities.get(cid, treasure.get("item_quality", 0) if i == 0 else 0)
+        items.append((cid, int(quality or 0)))
     return {
         "gold": gold,
         "gems": sum(n for n, _ in gem_entries),
         "gem_entries": gem_entries,
         "shards": shard_count,
-        "item": item,
-        "item_quality": int(treasure.get("item_quality", 0) or 0),
-        "bonus_item": treasure.get("bonus_item") if item else None,
+        "items": items,
+        "bonus_item": treasure.get("bonus_item") if found else None,
         "bonus_quality": int(treasure.get("bonus_quality", 0) or 0),
     }
 

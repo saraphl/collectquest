@@ -261,9 +261,10 @@ def _the_treasure_has_to_be_found_not_handed_over_with_the_last_pathway():
     check("and pays its XP", paid >= dungeon.XP_TREASURE, True)
 
 
-def _the_one_item_slot():
-    print("\nthe one-item slot")
+def _found_items_stay_distinct():
+    print("\nfound items stay distinct")
     random.seed(13)
+    several = 0
     for trial in range(400):
         d = fresh()
         while not dungeon.is_active(d):
@@ -273,23 +274,33 @@ def _the_one_item_slot():
             guard += 1
             dungeon.on_review(d, 3, 30)
             if dungeon.pending(d):
-                # Take an item wherever one is offered, which is the way to stress the slot.
+                # Take an item wherever one is offered, which is the way to stress the pool.
                 paths = dungeon.pending(d)["paths"]
                 idx = next((i for i, o in enumerate(paths) if o.get("item")), 0)
                 dungeon.choose_path(d, idx)
             if dungeon.treasure_ready(d):
-                items = [e["took"] for e in dungeon.picks(d) if e["took"].get("item")]
+                items = dungeon.found_items(d)
                 if len(items) > 1:
-                    FAILS.append("two items in one dungeon")
+                    several += 1
+                lines = [shop.get_collectible(i).get("tier_one") or i for i in items]
+                if len(set(lines)) != len(lines):
+                    FAILS.append("one item found twice in a dungeon")
                 review_rewards.claim_dungeon_treasure(d)
                 break
-    check("never more than one item per dungeon", "two items in one dungeon" in FAILS, False)
+    check("several items in one dungeon happen", several > 0, True)
+    check("never the same item twice, in either tier", "one item found twice in a dungeon" in FAILS, False)
+    pool = lambda found: {c["id"] for c in dungeon._loot_pool(
+        {"owned_collectibles": [], "dungeon": {"active": True, "picked": [{"took": {"item": i}} for i in found]}},
+        120)}
+    check("a found tier 1 keeps its tier 2 out", "slingshot_ii" in pool(["slingshot"]), False)
+    check("a found tier 2 keeps both tiers out", pool(["slingshot_ii"]) & {"slingshot", "slingshot_ii"}, set())
+    check("other items stay in", "mushroom_ii" in pool(["slingshot"]), True)
 
 
 def _only_a_taken_unique_path_closes_the_offer():
     print("\nonly a taken Unique path closes the offer")
     random.seed(29)
-    after_unmarked = after_unique = empty_unique = 0
+    after_unmarked = empty_unique = 0
     for trial in range(3000):
         d = fresh()
         d["dungeon"] = dungeon._new_dungeon()
@@ -306,7 +317,7 @@ def _only_a_taken_unique_path_closes_the_offer():
             uq = [i for i, o in enumerate(offers) if o["kind"] == dungeon.PATH_UNIQUE]
             if uq and dungeon.unique_path_taken(d):
                 FAILS.append("unique offered after a unique path was taken")
-            if uq and dungeon.item_taken(d):
+            if uq and dungeon.found_items(d):
                 after_unmarked += 1
             um = [i for i, o in enumerate(offers) if o["kind"] == dungeon.PATH_UNMARKED]
             idx = (um or uq or [0])[0]
@@ -315,11 +326,8 @@ def _only_a_taken_unique_path_closes_the_offer():
                 empty_unique += 1
     check("unique never re-offered after a unique pick",
           "unique offered after a unique path was taken" in FAILS, False)
-    check("but still offered after an unmarked pick spent the slot", after_unmarked > 0, True)
-    check("and pays nothing when taken then", empty_unique > 0, True)
-    check("the empty offer looks identical on the button",
-          dungeon.offer_summary({"kind": dungeon.PATH_UNIQUE}),
-          dungeon.offer_summary({"kind": dungeon.PATH_UNIQUE, "item": "mushroom"}))
+    check("but still offered after an unmarked pick found an item", after_unmarked > 0, True)
+    check("and always holds an item", empty_unique, 0)
 
 
 def _the_pool_empties_cleanly():
@@ -445,31 +453,56 @@ def _treasure_payout():
     check("item granted", "mushroom" in d["owned_collectibles"], True)
     check("dungeon closed", d.get("dungeon"), None)
     check("claim counted", d["dungeons_claimed"], 1)
-    check("payout reported", (paid["gold"], paid["gems"], paid["item"]), (40, 3, "mushroom"))
+    check("payout reported", (paid["gold"], paid["gems"], paid["items"]), (40, 3, [["mushroom", 0]]))
+
+    d = fresh()
+    d["dungeon"] = dungeon._new_dungeon()
+    d["dungeon"]["picked"] = [
+        {"took": {"kind": "unmarked", "outcome": "unique", "item": "slingshot"}, "auto": False},
+        {"took": {"kind": "unique", "item": "mushroom"}, "auto": False},
+    ]
+    d["dungeon"]["treasure"] = {"claimed": False, "item_qualities": {"slingshot": 2, "mushroom": 1}}
+    paid = review_rewards.claim_dungeon_treasure(d)
+    check("several items paid, each at its own quality",
+          [(i, shop.item_quality(d, i)) for i in ("slingshot", "mushroom")], [("slingshot", 2), ("mushroom", 1)])
+    check("recorded in pick order", d["last_dungeon"]["items"], [["slingshot", 2], ["mushroom", 1]])
+
+    d = fresh()
+    d["dungeon"] = dungeon._new_dungeon()
+    d["dungeon"]["picked"] = [{"took": {"kind": "unique", "item": "mushroom"}, "auto": False}]
+    d["dungeon"]["treasure"] = {"claimed": False, "item_quality": 2}
+    check("a treasure saved with one quality keeps it", dungeon.treasure_totals(d)["items"], [("mushroom", 2)])
 
 
 def _bonus_item():
     print("\nbonus item with a tier 2 find")
-    pool = lambda d, cid: sorted(c["id"] for c in dungeon._bonus_pool(d, shop.get_collectible(cid)))
+    pool = lambda d, *found: sorted(c["id"] for c in dungeon._bonus_pool(d, list(found)))
     check("Poison II brings another tier 1 up to level 40",
           pool(fresh(), "poison_ii"), ["bronze_helm", "loot_bag", "skull_scroll", "slingshot", "winged_shoes"])
     check("owned ones left out", "slingshot" in pool(fresh(owned=["slingshot"]), "poison_ii"), False)
     check("Red-eyed skull II reaches every other tier 1", len(pool(fresh(), "red_eyed_skull_ii")), 7)
+    check("every found item left out, in either tier",
+          [i in pool(fresh(), "poison_ii", "slingshot", "bronze_helm_ii") for i in ("slingshot", "bronze_helm")],
+          [False, False])
+    check("capped by the highest tier 2 found",
+          len(pool(fresh(), "poison_ii", "red_eyed_skull_ii")), 6)
+    check("no tier 2 found, no bonus", pool(fresh(), "mushroom", "slingshot"), [])
     random.seed(29)
-    hits = sum(bool(dungeon._roll_bonus_item(fresh(), shop.get_collectible("mushroom_ii"))) for _ in range(20000))
+    hits = sum(bool(dungeon._roll_bonus_item(fresh(), ["mushroom_ii"])) for _ in range(20000))
     approx("a tier 2 brings one ~33% of the time", hits / 200, 32, 34)
+    hits = sum(bool(dungeon._roll_bonus_item(fresh(), ["mushroom_ii", "poison_ii"])) for _ in range(20000))
+    approx("two tier 2s still roll once, ~33%", hits / 200, 32, 34)
     check("a tier 1 never does",
-          any(dungeon._roll_bonus_item(fresh(), shop.get_collectible("mushroom")) for _ in range(3000)), False)
+          any(dungeon._roll_bonus_item(fresh(), ["mushroom"]) for _ in range(3000)), False)
     owned = [c["id"] for c in shop.loot_collectibles() if not c.get("tier_one")]
     check("nothing left to bring, nothing brought",
-          any(dungeon._roll_bonus_item(fresh(owned=owned), shop.get_collectible("mushroom_ii"))
-              for _ in range(3000)), False)
+          any(dungeon._roll_bonus_item(fresh(owned=owned), ["mushroom_ii"]) for _ in range(3000)), False)
 
     d = fresh()
     d["dungeon"] = dungeon._new_dungeon()
     d["dungeon"]["picked"] = [{"took": {"kind": "unique", "item": "slingshot_ii"}, "auto": False}]
-    d["dungeon"]["treasure"] = {"claimed": False, "item_quality": 1, "bonus_item": "poison",
-                                "bonus_quality": 2}
+    d["dungeon"]["treasure"] = {"claimed": False, "item_qualities": {"slingshot_ii": 1},
+                                "bonus_item": "poison", "bonus_quality": 2}
     totals = dungeon.treasure_totals(d)
     check("totals carry the bonus", (totals["bonus_item"], totals["bonus_quality"]), ("poison", 2))
     paid = review_rewards.claim_dungeon_treasure(d)
@@ -482,8 +515,8 @@ def _bonus_item():
     milestones.get_state(d).update({"started": "2026-01-01", "active": 15, "active_progress": 0})
     d["dungeon"] = dungeon._new_dungeon(d)
     d["dungeon"]["picked"] = [{"took": {"kind": "unique", "item": "slingshot_ii"}, "auto": False}]
-    d["dungeon"]["treasure"] = {"claimed": False, "item_quality": 1, "bonus_item": "poison",
-                                "bonus_quality": 1}
+    d["dungeon"]["treasure"] = {"claimed": False, "item_qualities": {"slingshot_ii": 1},
+                                "bonus_item": "poison", "bonus_quality": 1}
     review_rewards.claim_dungeon_treasure(d)
     check("both count toward Loot 3 items", milestones.get_state(d)["active_progress"], 2)
 
@@ -1311,7 +1344,7 @@ SECTIONS = [
     _unmarked_outcomes_200k_draws,
     _a_full_dungeon_driven_through_apply_one_review,
     _the_treasure_has_to_be_found_not_handed_over_with_the_last_pathway,
-    _the_one_item_slot,
+    _found_items_stay_distinct,
     _only_a_taken_unique_path_closes_the_offer,
     _the_pool_empties_cleanly,
     _tier_two_replaces_tier_one,

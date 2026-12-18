@@ -288,6 +288,18 @@ check("padded like the CollectQuest window",
       outer_m[0] > 0 and inner_m == constants._DIALOG_CONTENT_MARGINS, f"{outer_m} + {inner_m}")
 d.close()
 
+print("\nDungeon warning")
+dungeon_mod = importlib.import_module("cq.src.dungeon")
+for picked, want in (([], "(2 branching pathways taken)"),
+                     (["mushroom"], "taken and one unique item found)"),
+                     (["mushroom", "slingshot_ii"], "taken and 2 unique items found)")):
+    run = dungeon_mod._new_dungeon()
+    run.update(branchings_done=2, picked=[{"took": {"kind": "unique", "item": i}} for i in picked])
+    STATE.clear()
+    STATE.update(dungeon=run)
+    text = ui_prestige._dungeon_warning()
+    check(f"{len(picked)} found reads {want!r}", want in text, text.strip())
+
 print()
 if FAILS:
     print(f"{len(FAILS)} FAILED: " + ", ".join(dict.fromkeys(FAILS)))

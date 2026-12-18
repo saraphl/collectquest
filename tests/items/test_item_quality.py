@@ -252,11 +252,11 @@ d = fresh(bands=1)
 d["dungeon"] = dungeon._new_dungeon()
 d["dungeon"]["picked"] = [{"took": {"kind": "shards", "shards": 3}},
                           {"took": {"kind": "unique", "item": "loot_bag"}}]
-d["dungeon"]["treasure"] = {"claimed": False, "item_quality": 2}
+d["dungeon"]["treasure"] = {"claimed": False, "item_qualities": {"loot_bag": 2}}
 paid = review_rewards.claim_dungeon_treasure(d)
 check("Shards paid", (paid["shards"], d["shards"]), (3, 3))
 check("item kept at its revealed quality", shop.item_quality(d, "loot_bag"), 2)
-check("and recorded for the idle window", (d["last_dungeon"]["shards"], d["last_dungeon"]["item_quality"]), (3, 2))
+check("and recorded for the idle window", (d["last_dungeon"]["shards"], d["last_dungeon"]["items"]), (3, [["loot_bag", 2]]))
 
 print("\nthe Shard buff")
 milestones.active_buffs = lambda data, col=None: []

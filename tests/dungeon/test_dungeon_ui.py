@@ -139,6 +139,19 @@ use(fresh(last_dungeon={"branchings": 3, "gold": 0, "gems": 0, "item": "mushroom
 _, two = build("last dungeon, bonus item", lambda l: ui_dungeon.build_dungeon_content(l, noop))
 if "Total loot: 2 unique items" not in two or not any("Superior Poison" in t and "bonus" in t for t in two):
     FAILS.append("a bonus item is not counted, named and labeled")
+use(fresh(last_dungeon={"branchings": 3, "gold": 0, "gems": 0,
+                        "items": [["slingshot_ii", 1], ["mushroom", 2]],
+                        "bonus_item": "poison", "bonus_quality": 1,
+                        "picked": [{"kind": "unmarked", "outcome": "unique", "item": "slingshot_ii"},
+                                   {"kind": "unique", "item": "mushroom"}]}))
+_, three = build("last dungeon, several items", lambda l: ui_dungeon.build_dungeon_content(l, noop))
+rows = [i for i, t in enumerate(three) if any(n in t for n in ("Slingshot", "Mushroom", "Poison"))
+        and "Unknown item" not in t and "Unmarked" not in t]
+named = [three[i] for i in rows]
+if ("Total loot: 3 unique items" not in three or len(named) < 3
+        or not ("Fine Slingshot" in named[0] and "Superior Mushroom" in named[1]
+                and "Poison" in named[2] and "bonus" in named[2])):
+    FAILS.append(f"several items are not listed in pick order with the bonus last: {named}")
 # The search leads; the finished dungeon sits under its own heading below it.
 lead, last = "Review more cards to find the next dungeon.", "Last dungeon"
 if lead not in texts or last not in texts or texts.index(lead) > texts.index(last):

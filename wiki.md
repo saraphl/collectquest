@@ -295,7 +295,7 @@ level.
 
 ### Found in dungeons (16)
 
-A [dungeon](#dungeons) treasure is the only place they come from, and a dungeon awards at most one of them, or two with a [bonus item](#treasure-room). Some are rarer than others.
+A [dungeon](#dungeons) treasure is the only place they come from. A dungeon never awards the same one twice, in either tier, and may add a [bonus item](#treasure-room). Some are rarer than others.
 
 Each comes in two tiers. Tier 1 can drop at any level. Tier 2
 starts dropping once you reach the specific item's tier 2 level, and until you own it, it takes the place of its tier 1 version, even if you
@@ -538,7 +538,7 @@ A branching offers **2 pathways**, or 3 a quarter of the time, and gives 110 XP 
 contains, whether or not the buff is still running by then. Gem *colors* are the one exception, and are
 settled when you claim.
 
-**Unknown item** pathway doesn't reveal what the received item will be. It promises a unique item you don't own yet, as long as the dungeon still has its one to give. Once this pathway is chosen anywhere in the dungeon, more unknown item paths will stop appearing until the end of that dungeon. If one of the unmarked path choices picked before already awarded a unique item, this one will award nothing, so for example if you already picked 3 unmarked paths, it may or may not be worth it to still go for the unknown item. If an unknown item pathway is offered but declined, it can still appear again.
+**Unknown item** pathway doesn't reveal what the received item will be. It promises a unique item you don't own yet and haven't found earlier in the same dungeon. Once this pathway is chosen anywhere in the dungeon, more unknown item paths will stop appearing until the end of that dungeon. If an unknown item pathway is offered but declined, it can still appear again.
 
 **Unmarked path** is a gamble. A quarter of the time it awards nothing at all:
 
@@ -561,8 +561,8 @@ The scrambler takes every gem you hold and gives them back in random colors, but
 
 The treasure is reached after **3 to 6 branchings** (determined randomly). Bigger dungeons can be discovered after completing milestones. It's found the same way as a branching, with the same chance and minimum.
 
-Finding it gives 220 XP, and everything your pathways promised has been piling up quietly and is claimed here. A unique item found in the dungeon is revealed here too, with its [quality](#item-quality): 70% chance for Fine and 30% Superior.
-If it's a tier 2 item, there's also a **33%** chance to get a bonus tier 1 item you don't own, different from the tier 2 item you just received. This tier 1 item will never be higher in level than the tier 2, with its own quality roll.
+Finding it gives 220 XP, and everything your pathways promised has been piling up quietly and is claimed here. Unique items found in the dungeon are revealed here too, each with its own [quality](#item-quality): 70% chance for Fine and 30% Superior.
+If at least one of them is a tier 2 item, there's also a **33%** chance to get one bonus tier 1 item you don't own, different from every item this dungeon found. It will never be higher in level than the highest tier 2 among them, and has its own quality roll.
 The Dungeon window has to be opened to claim the treasure. Claiming closes the dungeon and starts the search for the next entrance. Nothing expires, so an unclaimed treasure can sit there as long as you like.
 
 Afterwards the Dungeon window keeps showing what that dungeon awarded and what you took at each
@@ -619,7 +619,7 @@ The same window has a separate setting for the [gem scrambler](#gem-scrambler): 
 
 Notifications for what auto-pick took or how it answered a scrambler can be turned off on their own, under `Options` → `Notifications` → `Auto-picked dungeon choices`.
 
-Auto-pick is a convenience feature that comes at a cost. Picking rewards by hand will often allow you to pick a better reward. For example a random gem costs 30g at the shop, and in dungeon the offered amounts vary, so sometimes it'll be better to pick gold, other time gems. With auto-pick you can only control the type of reward, not its overall value. After you picked an unknown item path, you also probably wouldn't pick an unmarked path anymore.
+Auto-pick is a convenience feature that comes at a cost. Picking rewards by hand will often allow you to pick a better reward. For example a random gem costs 30g at the shop, and in dungeon the offered amounts vary, so sometimes it'll be better to pick gold, other time gems. With auto-pick you can only control the type of reward, not its overall value.
 
 Auto-pick only decides branching pathways. The treasure is still there for you to be claimed manually.
 

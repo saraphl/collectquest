@@ -206,14 +206,14 @@ def _item_name(cid: str | None, quality: int = 0) -> str:
     return shop_mod.display_name(c, quality) if c else (cid or "")
 
 
-def _revealed(took: dict[str, Any], quality: int = 0) -> str:
+def _revealed(took: dict[str, Any], qualities: dict[str, int]) -> str:
     """One pick with its secret revealed ("Unknown item (Bronze helm)"), only once the treasure is
     reached. Currency paths return unchanged."""
     face = dungeon_mod.offer_summary(took)
     if took.get("kind") not in (dungeon_mod.PATH_UNIQUE, dungeon_mod.PATH_UNMARKED):
         return face
     if took.get("item"):
-        return f"{face} ({_item_name(took['item'], quality)})"
+        return f"{face} ({_item_name(took['item'], qualities.get(took['item'], 0))})"
     return f"{face} ({dungeon_mod.amounts_summary(took)})"
 
 
@@ -280,7 +280,7 @@ def _add_bonus_lines(
 
 
 def _add_pathway_list(
-    layout: QVBoxLayout, taken: list, reveal: bool = False, item_quality: int = 0
+    layout: QVBoxLayout, taken: list, reveal: bool = False, qualities: dict[str, int] | None = None
 ) -> None:
     """The numbered record of choices, worded as the buttons were. `reveal` (treasure and
     last-dungeon summary only) opens the two that kept a secret."""
@@ -288,7 +288,7 @@ def _add_pathway_list(
         return
     rows = [
         f"  {i}. " + (
-            _revealed(took or {}, item_quality) if reveal
+            _revealed(took or {}, qualities or {}) if reveal
             else dungeon_mod.offer_summary(took or {})
         )
         for i, took in enumerate(taken, start=1)
@@ -568,14 +568,18 @@ def _add_idle(layout: QVBoxLayout, data: dict[str, Any]) -> None:
     heading = QLabel("Last dungeon")
     heading.setStyleSheet("font-weight: bold;")
     layout.addWidget(heading)
-    item_quality = int(last.get("item_quality") or 0)
+    items = last.get("items")
+    if not isinstance(items, list):
+        # Recorded before a dungeon could pay more than one item.
+        items = [(last.get("item"), last.get("item_quality"))] if last.get("item") else []
+    items = [(cid, int(q or 0)) for cid, q in items]
     _add_loot(
         layout, int(last.get("gold") or 0), int(last.get("gems") or 0),
-        [(last.get("item"), item_quality, ""),
-         (last.get("bonus_item"), int(last.get("bonus_quality") or 0), "bonus")],
+        [(cid, q, "") for cid, q in items]
+        + [(last.get("bonus_item"), int(last.get("bonus_quality") or 0), "bonus")],
         int(last.get("shards") or 0),
     )
-    _add_pathway_list(layout, last.get("picked") or [], reveal=True, item_quality=item_quality)
+    _add_pathway_list(layout, last.get("picked") or [], reveal=True, qualities=dict(items))
     _add_scrambler_line(layout, last.get("scrambler"))
 
 
@@ -718,17 +722,17 @@ def _add_treasure(layout: QVBoxLayout, data: dict[str, Any]) -> None:
         layout.addWidget(icon)
     layout.addWidget(_title("Treasure room!"))
     totals = dungeon_mod.treasure_totals(data)
-    # The item is shown here and nowhere earlier: it is the one thing the dungeon withheld, which
-    # is what makes reaching the treasure a reveal rather than a restated total.
+    # The items are shown here and nowhere earlier: they are what the dungeon withheld, which is
+    # what makes reaching the treasure a reveal rather than a restated total.
     _add_loot(
         layout, totals["gold"], totals["gems"],
-        [(totals["item"], totals["item_quality"], ""),
-         (totals["bonus_item"], totals["bonus_quality"], "bonus")],
+        [(cid, q, "") for cid, q in totals["items"]]
+        + [(totals["bonus_item"], totals["bonus_quality"], "bonus")],
         totals["shards"],
     )
     _add_pathway_list(
         layout, [e.get("took") for e in dungeon_mod.picks(data)], reveal=True,
-        item_quality=totals["item_quality"],
+        qualities=dict(totals["items"]),
     )
     _add_scrambler_line(layout, dungeon_mod.scrambler_result(data))
 

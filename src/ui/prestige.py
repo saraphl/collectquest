@@ -370,7 +370,8 @@ def _dungeon_warning() -> str:
         return "\n\nA dungeon treasure is waiting to be claimed. Prestiging loses it."
     state = dungeon_mod.get_state(data) or {}
     done = int(state.get("branchings_done", 0))
-    found = " and one unique item found" if dungeon_mod.item_taken(data) else ""
+    n = len(dungeon_mod.found_items(data))
+    found = f" and {'one unique item' if n == 1 else f'{n} unique items'} found" if n else ""
     return (
         f"\n\nA dungeon is in progress ({done} branching pathway"
         f"{'s' if done != 1 else ''} taken{found}). Prestiging abandons it."
