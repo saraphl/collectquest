@@ -526,7 +526,7 @@ A branching offers **2 pathways**, or 3 a quarter of the time, and gives 110 XP 
 
 | Pathway | What it offers | How often it appears |
 |---|---|---|
-| Gold | 25–45 gold | 83% |
+| Gold | 35–55 gold | 83% |
 | Gems | usually 1 or 2 gems | 39% |
 | Gold & gems | 15–30 gold, and often a gem | 35% |
 | Shards | usually 1 or 2 [shards](#refinement-shards) | 50%, once refinement is unlocked |
@@ -579,7 +579,7 @@ already do, so the collection you've built is what makes a dungeon worth more.
 |---|---|
 | Branching pathway found | 110 XP |
 | Treasure room reached | 220 XP |
-| Gold pathway | 25–45g |
+| Gold pathway | 35–55g |
 | Gems pathway | 110–160% gem chance |
 | Gold & gems pathway | 15–30g, and a 50–100% gem chance |
 | Shards pathway | 100–150% shard chance |

@@ -110,9 +110,9 @@ UNMARKED_UNIQUE_WITH_SHARDS = 1
 UNMARKED_DOUBLE = "double"
 UNMARKED_DOUBLE_TIMES = 2
 
-# Base payouts before bonus stats: 35, 40.5 and 45 gold-equivalent (1 gem = GEM_COST_RANDOM gold),
+# Base payouts before bonus stats: 45, 40.5 and 45 gold-equivalent (1 gem = GEM_COST_RANDOM gold),
 # so each currency path is a preference, never the wrong answer.
-GOLD_MIN, GOLD_MAX = 25, 45
+GOLD_MIN, GOLD_MAX = 35, 55
 GEMS_PCT_MIN, GEMS_PCT_MAX = 110, 160
 COMBO_GOLD_MIN, COMBO_GOLD_MAX = 15, 30
 COMBO_GEMS_PCT_MIN, COMBO_GEMS_PCT_MAX = 50, 100
