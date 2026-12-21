@@ -16,8 +16,7 @@ from aqt.qt import (
 from .. import due_baseline, dungeon as dungeon_mod, milestones, prestige as prestige_mod, quests, review_rewards, shop as shop_mod, stats as stats_mod, storage, streak as streak_mod, xp
 from .options import show_options_dialog
 from .assets import _house_pixmap, equalize_button_widths, section_header, house_image_count, house_index_for_level, next_house_goal_level
-from .constants import _COLLECTQUEST_PANEL_WIDTH, _DIALOG_BUTTON_MIN_WIDTH, _DIALOG_CONTENT_MARGINS, _MARK_ACTIVE_IMAGE, _MUTED_STAT_STYLE, _POPUP_PROGRESS_DIALOG_WIDTH, _QUEST_BONUS_SEPARATOR_TOP_PAD, _QUEST_BONUS_SEPARATOR_WIDTH, _SEPARATOR_COLOR
-from .items import add_stats_rows
+from .constants import _COLLECTQUEST_PANEL_WIDTH, _DIALOG_BUTTON_MIN_WIDTH, _DIALOG_CONTENT_MARGINS, _MUTED_STAT_STYLE, _POPUP_PROGRESS_DIALOG_WIDTH, _QUEST_BONUS_SEPARATOR_TOP_PAD, _QUEST_BONUS_SEPARATOR_WIDTH, _SEPARATOR_COLOR
 from .prestige import show_prestige_dialog
 from .statusbar import _streak_display_filled, _streak_squares_widget
 from .hover_tip import set_hover_tip
@@ -42,6 +41,13 @@ def _show_items(owner: QWidget | None, on_refresh: Callable[[], None] | None = N
     from .items import show_items_dialog
 
     show_items_dialog(owner, on_refresh)
+
+
+def _show_stats(owner: QWidget | None) -> None:
+    """Open the stats window. Deferred for the same reason as the milestones one above."""
+    from .stats import show_stats_dialog
+
+    show_stats_dialog(owner)
 
 
 def child_window_button(
@@ -220,108 +226,6 @@ def _add_milestones_section(
     if for_panel:
         ms_lbl.setMinimumWidth(1)
     layout.addWidget(ms_lbl)
-
-    layout.addSpacing(spacer)
-
-
-def _add_accumulator_section(layout, data: dict, for_panel: bool, spacer: int) -> None:
-    """The panel's Streak accumulator section: the charge, and the Magnet count while one is due. In
-    the panel since it's standing state, like the buffs."""
-    cap = milestones.accumulator_cap_percent(data)
-    if cap <= 0:
-        return  # Nothing has been granted yet, so there is no standing state to report.
-
-    header = section_header("ui/accumulator.png", "Streak accumulator", for_panel)
-    header.addStretch()
-    layout.addLayout(header)
-
-    # The figures below read as + like every other stat, so this says they multiply the Stats.
-    mult_lbl = QLabel(
-        f'&nbsp;&nbsp;<span style="{_MUTED_STAT_STYLE}">'
-        "This bonus is multiplicative with your stats.</span>"
-    )
-    mult_lbl.setTextFormat(Qt.TextFormat.RichText)
-    mult_lbl.setWordWrap(True)
-    if for_panel:
-        mult_lbl.setMinimumWidth(1)
-    layout.addWidget(mult_lbl)
-
-    # "+7 of +10% XP" reads as progress toward the cap; at the cap only the one figure shows. The
-    # gold Magnet stage widens it to gold.
-    charge = milestones.accumulator_percent(data)
-    stats = "XP & gold" if milestones.accumulator_boosts_gold(data) else "XP"
-    full = round(charge, 6) >= cap  # rounded, so float noise just under the cap still reads full
-    value = f"+{cap}% {stats}" if full else f"+{charge:g} of +{cap}% {stats}"
-    # Which of the two states it is in, so a player wondering why their XP dipped can see it is
-    # rebuilding rather than being left to guess. Muted and parenthesized like a quest's reward.
-    note = (
-        "fully charged" if full
-        else f"charging +{milestones.accumulator_rate_percent_per_day(data):g}%/day"
-    )
-    charge_lbl = QLabel(
-        f"&nbsp;&nbsp;{html.escape(value)}&nbsp;&nbsp;"
-        f'<span style="{_MUTED_STAT_STYLE}">({html.escape(note)})</span>'
-    )
-    charge_lbl.setTextFormat(Qt.TextFormat.RichText)
-    charge_lbl.setWordWrap(True)
-    if for_panel:
-        charge_lbl.setMinimumWidth(1)
-    layout.addWidget(charge_lbl)
-
-    # The Magnet line, present only while a stage is in progress, i.e. exactly when a Magnet can be
-    # found.
-    stage = milestones.magnet_upgrade_in_progress(data)
-    if stage is not None:
-        # "label: progress/target", the same shape as the quest and milestone rows above, with the
-        # stage's payoff named in front so the objective says what the magnets are being found for.
-        mag_lbl = QLabel(
-            f"&nbsp;&nbsp;<b>{milestones.stage_payoff_label(stage)}:</b> "
-            f"Find magnets: {milestones.magnets_held(data)}/{stage['magnets']}"
-        )
-        mag_lbl.setTextFormat(Qt.TextFormat.RichText)
-        mag_lbl.setWordWrap(True)
-        if for_panel:
-            mag_lbl.setMinimumWidth(1)
-        layout.addWidget(mag_lbl)
-
-    layout.addSpacing(spacer)
-
-
-def _add_buffs_section(layout, data: dict, col, for_panel: bool, spacer: int) -> None:
-    """The panel's Buffs section: header, then one row per running buff. Hidden while nothing
-    runs."""
-    running = [
-        (entry, buff)
-        for entry in milestones.active_buffs(data, col)
-        if (buff := milestones.buff_by_id(entry.get("id")))
-    ]
-    if not running:
-        return
-
-    # The image rather than the ⏳ emoji, which comes from the color emoji font and carries its
-    # metrics into the row - the same marker the milestones window uses.
-    header = section_header(_MARK_ACTIVE_IMAGE, "Temporary buffs", for_panel)
-    header.addStretch()
-    layout.addLayout(header)
-
-    for entry, buff in running:
-        left = milestones.buff_days_left(entry, col)
-        days = f"{left} day{'s' if left != 1 else ''}"
-        # The drop day is free, so it reads as on top of the full length rather than part of it.
-        dropped_today = milestones.buff_dropped_today(entry, col)
-        remaining = f"today + {days}" if dropped_today else f"{days} left"
-        # Styled like a quest row; the indent is two non-breaking spaces, since HTML collapses
-        # leading ones.
-        buff_text = (
-            f"&nbsp;&nbsp;{html.escape(buff['label'])}&nbsp;&nbsp;"
-            f'<span style="{_MUTED_STAT_STYLE}">({remaining})</span>'
-        )
-        buff_lbl = QLabel(buff_text)
-        buff_lbl.setTextFormat(Qt.TextFormat.RichText)
-        buff_lbl.setWordWrap(True)
-        if for_panel:
-            buff_lbl.setMinimumWidth(1)
-        layout.addWidget(buff_lbl)
 
     layout.addSpacing(spacer)
 
@@ -614,16 +518,24 @@ def _add_quests_section(layout, data: dict, col, on_refresh, for_panel: bool, sp
     layout.addSpacing(spacer)
 
 
-def _add_stats_section(layout, data: dict, for_panel: bool, spacer: int) -> None:
-    """The standing bonuses from every source, summed (the Items window lists the items' share).
-    Hidden while there are none."""
-    stats = stats_mod.total_stats(data)
-    if not any(stats.values()):
+def _add_stats_section(layout, data: dict, parent, col, for_panel: bool, spacer: int) -> None:
+    """Heading and [▸]: the totals, the streak accumulator and the temporary buffs are in the Stats
+    window. A line under it while buffs run, since they end on their own."""
+    running = len(milestones.active_buffs(data, col))
+    if not (any(stats_mod.total_stats(data).values()) or running
+            or milestones.accumulator_cap_percent(data) > 0):
         return
     header = section_header("ui/stats.png", "Stats", for_panel)
+    header.addWidget(_section_open_button(parent, _show_stats))
     header.addStretch()
     layout.addLayout(header)
-    add_stats_rows(layout, stats, for_panel, indent=True)
+    if running:
+        # Indented two spaces like every other line that sits under a section heading here.
+        buffs_lbl = QLabel(f"  {running} temporary buff{'s' if running != 1 else ''} active.")
+        buffs_lbl.setStyleSheet(_MUTED_STAT_STYLE)
+        if for_panel:
+            buffs_lbl.setMinimumWidth(1)
+        layout.addWidget(buffs_lbl)
     layout.addSpacing(spacer)
 
 
@@ -708,13 +620,10 @@ def build_progress_content_widget(
     if milestones.is_unlocked(data):
         _add_milestones_section(layout, data, parent, col, for_panel, spacer)
     # After the streak section, which recharges the accumulator these totals read.
-    _add_stats_section(layout, data, for_panel, spacer)
+    _add_stats_section(layout, data, parent, col, for_panel, spacer)
     _add_items_section(layout, data, parent, on_refresh, for_panel, spacer)
     # Sections rather than bottom-row buttons, which crowded Options and Close.
     _add_prestige_section(layout, data, parent, on_refresh, lev, for_panel, spacer)
     _add_dungeon_section(layout, data, parent, on_refresh, lev, for_panel, spacer)
-    _add_accumulator_section(layout, data, for_panel, spacer)
-    # Below the items, as the temporary half of "what is working for you". Self-hiding.
-    _add_buffs_section(layout, data, col, for_panel, spacer)
     _add_options_row(layout, parent, on_refresh, for_panel, close_button)
     return root

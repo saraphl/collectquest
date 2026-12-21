@@ -69,9 +69,10 @@ _DIALOG_CONTENT_MARGINS = (8, 6, 8, 6)
 
 # The size every section's heading icon is drawn at, in the CollectQuest and prestige windows.
 _SECTION_ICON_PX = 24
-# Chrome for the windows a panel section's [▸] opens - the milestones track and the items
-# collection. Shared so the two cannot drift into different grays or header sizes.
-_DETAIL_HEADER_ICON_PX = 96
+# Chrome for the windows a panel section's [▸] opens - the milestones track, the items collection
+# and the stats. Shared so they cannot drift into different grays or header sizes.
+# The icon left of the title in the Stats and Milestones windows.
+_DETAIL_SIDE_ICON_PX = 53
 _DETAIL_TITLE_STYLE = "font-weight: bold; font-size: 16px;"
 _DETAIL_MUTED = "color: #888;"
 _DETAIL_BUTTON_ROW_GAP = 8
@@ -102,8 +103,11 @@ _STREAK_REWARD_PERIOD_MS = 7000
 # gray, so a row's objective stays the part that is read first.
 _MUTED_STAT_STYLE = "color: #888; font-size: 10px;"
 
-# The hourglass that marks the active milestone and heads the Temporary buffs section.
+# The hourglass that marks the active milestone.
 _MARK_ACTIVE_IMAGE = "collectibles/hourglass.png"
+# Heads the Temporary buffs section: the same hourglass widened, so it fills its square like the
+# other section icons.
+_BUFFS_IMAGE = "ui/buffs.png"
 
 _STREAK_GIFT_IMAGES = {
     "xp": "rewards/xp_gift.png",

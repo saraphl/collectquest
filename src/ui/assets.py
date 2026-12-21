@@ -269,29 +269,38 @@ def _house_pixmap(image_index: int, width: int = 360) -> "QPixmap | None":
     except Exception:
         return None
 
-def add_detail_window_header(layout, icon: str, title: str, count: str, beneath=None) -> None:
-    """The heading a detail window opens with: icon, then title and count. With `beneath`, the icon
-    sits left of the title and that layout, sized to their height, as the shop's sign does."""
-    from .constants import _DETAIL_HEADER_ICON_PX, _DETAIL_MUTED, _DETAIL_TITLE_STYLE, _HEADER_ICON_GAP
+def add_detail_window_header(
+    layout, icon: str, title: str, count: str | None, beneath=None
+) -> None:
+    """The heading a detail window opens with: icon, then title and count (None for none). With
+    `beneath`, the icon sits left of the title and that layout, sized to their height, as the
+    shop's sign does."""
+    from .constants import (
+        _DETAIL_MUTED, _DETAIL_SIDE_ICON_PX, _DETAIL_TITLE_STYLE, _HEADER_ICON_GAP,
+    )
 
     row = QHBoxLayout()
     row.setSpacing(8)
     title_lbl = QLabel(title)
     title_lbl.setStyleSheet(_DETAIL_TITLE_STYLE)
     row.addWidget(title_lbl)
-    count_lbl = QLabel(count)
-    count_lbl.setStyleSheet(_DETAIL_MUTED)
-    row.addWidget(count_lbl)
+    if count is not None:
+        count_lbl = QLabel(count)
+        count_lbl.setStyleSheet(_DETAIL_MUTED)
+        row.addWidget(count_lbl)
     row.addStretch()
 
     if beneath is None:
-        # Centered above the title, at full canvas since nothing shares its column.
-        pm = _icon_pixmap(icon, _DETAIL_HEADER_ICON_PX, content=_DETAIL_HEADER_ICON_PX)
+        # Left of the title, which is centered on it, at full canvas.
+        header = QHBoxLayout()
+        header.setSpacing(_HEADER_ICON_GAP)
+        pm = _icon_pixmap(icon, _DETAIL_SIDE_ICON_PX, content=_DETAIL_SIDE_ICON_PX)
         if pm:
             icon_lbl = QLabel()
             icon_lbl.setPixmap(pm)
-            layout.addWidget(icon_lbl, 0, Qt.AlignmentFlag.AlignCenter)
-        layout.addLayout(row)
+            header.addWidget(icon_lbl)
+        header.addLayout(row, 1)
+        layout.addLayout(header)
         return
 
     # In a widget so it can be measured before the window shows; polished so the title's font counts.

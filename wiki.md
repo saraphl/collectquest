@@ -171,7 +171,7 @@ slots — owning an item is the same as using it, and everything you own counts 
 
 Stats can be fractions once [item quality](#item-quality) multiplies them, e.g. +1.25% XP.
 
-The **Stats** section of the CollectQuest panel shows each stat's total from everything that raises it: your items, [prestige](#prestige) stat upgrades, and the [dungeon](#dungeons) bonus that builds up from the 100th answer with nothing found, while it's active. XP and gold also include the [streak accumulator](#streak-accumulator), multiplied on top. [Temporary buffs](#temporary-buffs) aren't counted — they're listed in their own section.
+The **Stats** window, opened with the `▸` beside the Stats heading in the CollectQuest window, shows each stat's total from everything that raises it: your items, [prestige](#prestige) stat upgrades, and the [dungeon](#dungeons) bonus that builds up from the 100th answer with nothing found, while it's active. XP and gold also include the [streak accumulator](#streak-accumulator), multiplied on top. [Temporary buffs](#temporary-buffs) aren't counted — they're listed in their own section of the same window.
 
 Once gem luck % is applied to the base gem chance, the final chance pushed past 100% awards one gem outright and rolls what's left over for another, so 120% is a guaranteed gem plus a 20% shot at a second — no luck is ever wasted.
 
@@ -181,7 +181,7 @@ Once gem luck % is applied to the base gem chance, the final chance pushed past 
 6 items improving the shard luck stat only appear once [refinement](#refinement-shards) is unlocked.
 An item can only be owned once, and the stats of all your items add up.
 
-The CollectQuest panel shows how many you have. The `▸` button beside the heading opens a separate window with full list of owned items and what their stats alone add up to.
+The CollectQuest window shows how many you have. The `▸` button beside the heading opens a separate window with full list of owned items and what their stats alone add up to.
 
 ### Bought with gold (69)
 
@@ -445,7 +445,7 @@ even if you already have a long streak going — the same rule every milestone o
 The same applies when a cap raise is unlocked — it won't jump up in charges by more than 1 a day.
 
 Once milestone #9 is done and its 5 magnets are found, the same charge multiplies your **gold** bonus as well.
-You can see the current charge under **Streak accumulator** in the CollectQuest window, below your items.
+You can see the current charge under **Streak accumulator** in the [Stats](#stats) window.
 
 ### Temporary buffs
 
@@ -453,7 +453,7 @@ From milestone #4 on, completing the bonus quest can award a buff. It lasts **3 
 milestone #16 is done. The day it's awarded on doesn't count, so a 3-day buff awarded today runs
 for the rest of today and the next 3 days. The chance is 20%, rising to 25%
 and then 30% as more milestones are completed. Running buffs are listed under **Temporary buffs** in the
-CollectQuest window.
+[Stats](#stats) window.
 
 | Buff | Group | What it does |
 |---|---|---|

@@ -1,7 +1,8 @@
 """
-Check the CollectQuest window's Stats section: that its totals add prestige upgrades, the streak
-accumulator and a live dungeon pity bonus to the items' own stats and leave temporary buffs out,
-and that the section sits above Items, which keeps only its heading.
+Check the stats: that the totals add prestige upgrades, the streak accumulator and a live dungeon
+pity bonus to the items' own stats and leave temporary buffs out; that the CollectQuest window keeps
+only a Stats heading above Items, with a line while buffs run; and that the Stats window lists the
+totals, the accumulator and the buffs.
 Exit 1 = a check failed.
 
     python3 tests/general/test_stats_section.py
@@ -153,11 +154,36 @@ print("\nsection")
 PLAIN = {0xA0: " ", 0x2060: None}
 
 
+def plain(texts):
+    return [re.sub("<[^>]+>", "", t).replace("&nbsp;", " ").strip() for t in texts]
+
+
 def panel_texts(data, for_panel=False):
     STATE.clear()
     STATE.update(data)
     root = progress.build_progress_content_widget(None, lambda: None, for_panel=for_panel)
     return [l.text().translate(PLAIN) for l in root.findChildren(QtWidgets.QLabel) if l.text()]
+
+
+ui_stats = importlib.import_module("cq.src.ui.stats")
+STATS_WINDOWS = []
+ui_stats.exec_dialog = STATS_WINDOWS.append
+
+
+def stats_window_texts(data):
+    STATE.clear()
+    STATE.update(data)
+    ui_stats.show_stats_dialog(None)
+    d = STATS_WINDOWS[-1]
+    return [l.text().translate(PLAIN) for l in d.findChildren(QtWidgets.QLabel) if l.text()]
+
+
+def with_buffs(data):
+    milestones.get_state(data)["active_buffs"] = [
+        {"id": milestones.BUFF_REVIEWS_XP, "started_epoch": 1},
+        {"id": milestones.BUFF_DUNGEONS, "started_epoch": 1},
+    ]
+    return data
 
 
 texts = panel_texts(save())
@@ -166,28 +192,46 @@ check("Items is still listed", "Items" in texts, True)
 
 d = save(owned_collectibles=ITEMS, prestige_upgrades={"xp_percent": 1})
 d[dungeon.KEY_SEARCH_REVIEWS] = dungeon.PITY_FLOOR_REVIEWS
+TOTALS = [
+    "+33% XP",
+    "+3% gem luck  ·  +12% shard luck  ·  +10% 7-day streak rewards",
+    "+2% chance to find a dungeon",
+]
 for for_panel in (False, True):
     where = "dock" if for_panel else "window"
     texts = panel_texts(d, for_panel)
     at, items_at = texts.index("Stats"), texts.index("Items")
-    check(f"{where}: the totals follow the Stats heading", texts[at + 1:items_at], [
-        "+33% XP",
-        "+3% gem luck  ·  +12% shard luck  ·  +10% 7-day streak rewards",
-        "+2% chance to find a dungeon",
-    ])
+    check(f"{where}: only the heading, the totals are in the Stats window", items_at, at + 1)
     count = f"{len(ITEMS)}/{len(shop.catalog(d))}"
     check(f"{where}: Items keeps only its count",
           (texts[items_at + 1].strip(), [t for t in texts[items_at + 2:] if "%" in t]), (count, []))
+    buffed = panel_texts(with_buffs(save(owned_collectibles=ITEMS)), for_panel)
+    at = buffed.index("Stats")
+    check(f"{where}: a line under Stats while buffs run", buffed[at + 1].strip(),
+          "2 temporary buffs active.")
+    check(f"{where}: the buffs and the accumulator have left",
+          [t for t in plain(buffed) if t in ("Temporary buffs", "Streak accumulator")], [])
+
+texts = stats_window_texts(d)
+at = texts.index("Stats")
+check("Stats window: the totals under its title", texts[at + 1:at + 4], TOTALS)
 
 d = save(owned_collectibles=ITEMS)
 milestones.get_state(d).update(started="y", active=2, accumulator_percent=4.0)
-texts = [re.sub("<[^>]+>", "", t).replace("&nbsp;", " ").strip() for t in panel_texts(d)]
+check("the CollectQuest window keeps Stats for the accumulator alone",
+      "Stats" in panel_texts(save(**{"milestones": d["milestones"]})), True)
+texts = plain(stats_window_texts(d))
 at = texts.index("Streak accumulator")
 check("accumulator: the gray line, then the charge", texts[at + 1:at + 3],
       ["This bonus is multiplicative with your stats.", "+4 of +5% XP  (charging +1%/day)"])
 milestones.get_state(d)["accumulator_percent"] = 5 - 1e-9
-texts = [re.sub("<[^>]+>", "", t).replace("&nbsp;", " ").strip() for t in panel_texts(d)]
+texts = plain(stats_window_texts(d))
 check("a hair under the cap reads full", texts[at + 2], "+5% XP  (fully charged)")
+
+texts = plain(stats_window_texts(with_buffs(save(owned_collectibles=ITEMS))))
+at = texts.index("Temporary buffs")
+check("Stats window: one row per running buff", len(texts[at + 1:]), 2)
+check("no bonuses says so", "No bonuses yet." in plain(stats_window_texts(save())), True)
 
 print("\nopening size")
 docks = importlib.import_module("cq.src.ui.docks")
@@ -206,14 +250,16 @@ docks.QDialog = RecordingDialog
 OPENED = []
 docks.exec_dialog = lambda dialog: (OPENED.append(dialog), dialog.show())
 STATE.clear()
-STATE.update(d)
+STATE.update(d, prestige_count=1)  # a prestige shows the milestones at any level
+# A milestone row long enough to wrap, which is what sets the size hint apart from the content.
+milestones.objective_label = lambda entry: "Complete a long and wordy objective " * 4
 docks.show_progress_dialog(None, lambda: None)
 for _ in range(5):
     app.processEvents()
 width, height = RESIZED[-1]
-# Wrapping lines make sizeHint taller than the window needs: it measures a narrower window.
+# sizeHint measures wrapped lines at another width than the window opens at, so its height is off.
 check("opens at the height its content needs at the opening width",
       height, assets.content_height(OPENED[0], width))
-check("which is less than the size hint's", height < OPENED[0].sizeHint().height(), True)
+check("which differs from the size hint's", height != OPENED[0].sizeHint().height(), True)
 
 sys.exit(1 if FAILS else 0)
