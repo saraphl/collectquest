@@ -1,7 +1,8 @@
 """
 Build the prestige window with PyQt6 standing in for aqt.qt on an offscreen display and check its
 lines hold still: after a prestige the window shrinks even if KWin hands back the old height, spare
-height collects above the buttons, and the Buy buttons share one width. Exit 1 = a check failed.
+height collects above the buttons, the Buy buttons share one width, its sections sit in two even
+columns, and it can be dragged narrower than its content. Exit 1 = a check failed.
 
     python3 tests/prestige/test_prestige_ui.py
 """
@@ -10,9 +11,14 @@ import importlib
 import os
 import pathlib
 import sys
+import tempfile
 import types
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# A screen taller than the window at 14pt, which otherwise opens clamped to it.
+_SCREEN = pathlib.Path(tempfile.mkdtemp()) / "screen.json"
+_SCREEN.write_text('{"screens": [{"name": "S", "x": 0, "y": 0, "width": 1920, "height": 1600, '
+                   '"logicalDpi": 96, "logicalBaseDpi": 96, "dpr": 1}]}')
+os.environ.setdefault("QT_QPA_PLATFORM", f"offscreen:configfile={_SCREEN}")
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT.parent))
@@ -272,13 +278,38 @@ STATE.clear()
 STATE.update(ready_state(1))
 ui_prestige.show_prestige_dialog(None, lambda: None)
 d = DIALOGS[-1]
-ys = {}
-for lbl in d.findChildren(QtWidgets.QLabel):
-    ys.setdefault(lbl.text().split(" — ")[0].strip(), []).append(lbl.mapTo(d, QtCore.QPoint(0, 0)).y())
+
+
+def box_of(text):
+    """The bordered section a label sits in, found by the start of its text."""
+    lbl = next(l for l in d.findChildren(QtWidgets.QLabel) if l.text().startswith(text))
+    w = lbl.parentWidget()
+    while w is not None and w.objectName() != "cqBox":
+        w = w.parentWidget()
+    return w
+
+
+boxes = [f for f in d.findChildren(QtWidgets.QFrame) if f.objectName() == "cqBox"]
+stats_box, boosts_box, gem_box = box_of("XP bonus"), box_of("Starting gold"), box_of("3 of each gem")
+check("three bordered sections", len(boxes) == 3, str(len(boxes)))
 check("Starting gold is listed once, under Boosts & unlocks",
-      len(ys.get("Starting gold", [])) == 1 and ys["Starting gold"][0] > ys["Boosts & unlocks"][0])
-check("stat upgrades sit above Boosts & unlocks",
-      max(ys["XP bonus"] + ys["Dungeon exploration"]) < ys["Boosts & unlocks"][0])
+      sum(l.text().startswith("Starting gold") for l in d.findChildren(QtWidgets.QLabel)) == 1
+      and boosts_box is box_of("Boosts & unlocks"))
+check("stat upgrades sit left of Boosts & unlocks, tops level",
+      stats_box is box_of("Stat upgrades") is box_of("Dungeon exploration")
+      and stats_box.x() < boosts_box.x() and stats_box.y() == boosts_box.y())
+check("the gem trade sits under Boosts & unlocks", gem_box.x() == boosts_box.x()
+      and gem_box.y() > boosts_box.y() + boosts_box.height())
+check("both columns share one width", len({b.width() for b in boxes}) == 1,
+      str([b.width() for b in boxes]))
+check("the columns end level", stats_box.y() + stats_box.height() == gem_box.y() + gem_box.height())
+gem_heights = {l.pixmap().height() for l in gem_box.findChildren(QtWidgets.QLabel)
+               if not l.pixmap().isNull()}
+check("gem icons drawn smaller than the shop's", gem_heights == {constants._PRESTIGE_GEM_ICON_PX},
+      str(gem_heights))
+texts = [l.text() for l in d.findChildren(QtWidgets.QLabel)]
+check("an upgrade's level is a gray note after its name",
+      any(t.startswith("XP bonus <span") and "(Lvl&nbsp;0&nbsp;·&nbsp;0%)" in t for t in texts))
 # The CollectQuest window's padding: the dialog's own margins, then the shared inner padding.
 def margins(lay):
     m = lay.contentsMargins()
@@ -287,6 +318,122 @@ outer_m, inner_m = margins(d.layout()), margins(d.layout().itemAt(0).widget().la
 check("padded like the CollectQuest window",
       outer_m[0] > 0 and inner_m == constants._DIALOG_CONTENT_MARGINS, f"{outer_m} + {inner_m}")
 d.close()
+
+print("\nPoints")
+STATE.clear()
+STATE.update(ready_state(62))
+STATE.update(owned_collectibles=["tome_begin", "tome_ascent"], pending_prestige_points_from_gems=1)
+ui_prestige.show_prestige_dialog(None, lambda: None)
+d = DIALOGS[-1]
+texts = [l.text() for l in d.findChildren(QtWidgets.QLabel)]
+check("one summary line, only the numbers bold",
+      "Prestiging now (level 62) will grant <b>6 prestige points</b>. "
+      "Next prestige point in <b>8 levels</b>." in texts)
+check("sources on one line", "Sources: 3 from level, 2 from items, 1 from gem trade" in texts)
+d.close()
+STATE.clear()
+STATE.update(ready_state(45))
+ui_prestige.show_prestige_dialog(None, lambda: None)
+d = DIALOGS[-1]
+texts = [l.text() for l in d.findChildren(QtWidgets.QLabel)]
+check("below the prestige level, only the next point",
+      "Next prestige point in <b>5 levels</b>." in texts
+      and not any(t.startswith(("Prestiging now", "Sources")) for t in texts))
+d.close()
+
+print("\nNarrowing")
+STATE.clear()
+STATE.update(ready_state(62))
+STATE.update(prestige_points_total=20, prestige_points_spent=0)
+ui_prestige.show_prestige_dialog(None, lambda: None)
+d = DIALOGS[-1]
+natural = d.minimumSizeHint().width()
+check("opens wide enough for its content", d.width() >= natural, f"{d.width()} vs {natural}")
+d.resize(constants._PRESTIGE_DIALOG_MIN_WIDTH, d.height())
+settle()
+check("can be dragged narrower than its content",
+      d.width() == constants._PRESTIGE_DIALOG_MIN_WIDTH < natural, f"{d.width()} vs {natural}")
+left, right = sorted((f for f in d.findChildren(QtWidgets.QFrame) if f.objectName() == "cqBox"
+                      and f.y() == min(b.y() for b in d.findChildren(QtWidgets.QFrame)
+                                       if b.objectName() == "cqBox")), key=lambda f: f.x())
+check("narrowed, the columns shrink rather than overlap", left.x() + left.width() <= right.x(),
+      f"left ends at {left.x() + left.width()}, right starts at {right.x()}")
+button(d, "Buy").click()
+settle()
+check("buying keeps the narrowed width", d.width() == constants._PRESTIGE_DIALOG_MIN_WIDTH,
+      str(d.width()))
+check("buying keeps it narrowable", d.minimumWidth() == constants._PRESTIGE_DIALOG_MIN_WIDTH,
+      str(d.minimumWidth()))
+d.close()
+
+print("\nShortening")
+ui_prestige.show_prestige_dialog(None, lambda: None)
+d = DIALOGS[-1]
+natural = d.height()
+texts = [l.text() for l in d.findChildren(QtWidgets.QLabel)]
+check("header reads the title over the count and the points",
+      [t for t in texts if t][:3] == ["Prestige", "Prestiged times: 2", "Available points: 19"])
+
+
+def in_view(b):
+    """Whole and inside the window, not just existing behind the cut-off."""
+    top = b.mapTo(d, QtCore.QPoint(0, 0))
+    return (b.isVisible() and top.y() >= 0 and top.y() + b.height() <= d.height()
+            and top.x() >= 0 and top.x() + b.width() <= d.width())
+
+
+short = d.minimumSizeHint().height()
+check("can be dragged far shorter than its content", short < natural // 3, f"{short} vs {natural}")
+for h in (natural // 2, short):
+    d.resize(d.width(), h)
+    settle()
+    check(f"Prestige now and Close stay in view at {d.height()}px",
+          in_view(button(d, "Prestige now")) and in_view(button(d, "Close")))
+button(d, "Buy").click()
+settle()
+check("buying keeps the shortened height", d.height() == short, str(d.height()))
+check("the buttons are still in view after buying",
+      in_view(button(d, "Prestige now")) and in_view(button(d, "Close")))
+d.close()
+
+print("\nGrowing")
+shop_mod = importlib.import_module("cq.src.shop")
+STATE.clear()
+STATE.update(ready_state(62))
+STATE.update(gems={c: 9 for c, _ in shop_mod.GEM_COLORS})
+ui_prestige.show_prestige_dialog(None, lambda: None)
+d = DIALOGS[-1]
+clip = d.findChild(ui_prestige._BottomClip)
+before = d.height()
+button(d, "Trade").click()
+settle()
+check("a trade's new Sources line grows the window", d.height() > before and clip.shows_all(),
+      f"{before} -> {d.height()}")
+d.resize(d.width(), d.height() // 2)
+settle()
+short = d.height()
+button(d, "Trade").click()
+settle()
+check("a shortened window stays short when a line is added", d.height() == short,
+      f"{short} -> {d.height()}")
+d.close()
+
+print("\nSmall screen")
+real_room = ui_prestige._screen_room
+asked = []
+ui_prestige._screen_room = lambda w: (asked.append(w), (500, 400))[1]
+owner = QtWidgets.QDialog()
+STATE.clear()
+STATE.update(ready_state(62))
+ui_prestige.show_prestige_dialog(owner, lambda: None)
+d = DIALOGS[-1]
+ui_prestige._screen_room = real_room
+check("sized by the parent's screen", asked[:1] == [owner])
+check("opens no bigger than the screen", d.width() <= 500 and d.height() <= 400, str(d.size()))
+check("Prestige now and Close in view on a small screen",
+      in_view(button(d, "Prestige now")) and in_view(button(d, "Close")))
+d.close()
+owner.close()
 
 print("\nDungeon warning")
 dungeon_mod = importlib.import_module("cq.src.dungeon")

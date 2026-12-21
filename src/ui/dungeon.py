@@ -25,15 +25,14 @@ from aqt.qt import (
 
 from .. import dungeon as dungeon_mod, milestones, review_rewards, shop as shop_mod, storage
 from .assets import (
-    _icon_pixmap, add_detail_window_close_row, add_item_row, equalize_button_widths, exec_dialog,
-    gem_counts_row_widget, load_save, night_mode,
+    _icon_pixmap, add_detail_window_close_row, add_item_row, bordered_frame, equalize_button_widths,
+    exec_dialog, gem_counts_row_widget, load_save,
 )
 from .constants import (
     _DETAIL_MUTED,
     _DIALOG_BUTTON_MIN_WIDTH,
+    _BOX_BORDER_PX,
     _MUTED_STAT_STYLE,
-    _PATH_CELL_BORDER_DARK,
-    _PATH_CELL_BORDER_LIGHT,
     _SEPARATOR_COLOR,
 )
 
@@ -54,9 +53,6 @@ _PATH_ICON_PX = 40
 _PATH_CELL_GAP = 6
 # Inside each cell's frame, between the border and what it encloses.
 _PATH_CELL_PAD = 6
-_PATH_CELL_RADIUS = 4
-# The frame's own line, counted in the width too: the border sits outside the contents rect.
-_PATH_CELL_BORDER_PX = 1
 # The widest labels offer_summary can produce, used to fix the button width. "000g + 00 gems" is
 # past anything the rolls and bonus stack can reach.
 _WIDEST_PATH_LABELS = ("Unknown item", "000g + 00 gems")
@@ -98,15 +94,6 @@ def _fit(dialog) -> None:
         pass  # closed before the timer fired
 
 
-def _path_cell_style() -> str:
-    """The frame around one pathway, in the shade the current theme wants."""
-    border = _PATH_CELL_BORDER_DARK if night_mode() else _PATH_CELL_BORDER_LIGHT
-    return (
-        "QFrame#cqPathCell { border: %dpx solid %s; border-radius: %dpx; }"
-        % (_PATH_CELL_BORDER_PX, border, _PATH_CELL_RADIUS)
-    )
-
-
 def _size_path_row(buttons: list[QPushButton], row: QWidget | None, most: int = 3) -> None:
     """Give every path button one width, from the widest label the feature can produce, so the row
     keeps its shape across screens. Measured on a real button once the window is up, since a fresh
@@ -125,7 +112,7 @@ def _size_path_row(buttons: list[QPushButton], row: QWidget | None, most: int = 
         btn.setFixedWidth(width)
     # The frame's padding is part of the cell, and the row has to reserve it: sized to the button
     # alone, the cell squeezes the button past its own right edge and clips it.
-    cell_width = width + 2 * (_PATH_CELL_PAD + _PATH_CELL_BORDER_PX)
+    cell_width = width + 2 * (_PATH_CELL_PAD + _BOX_BORDER_PX)
     for btn in buttons:
         cell = btn.parentWidget()
         if cell is not None:
@@ -653,11 +640,7 @@ def _add_pending(
         btn.clicked.connect(lambda _checked=False, i=index: on_choose(i))
         buttons.append(btn)
         cell.addWidget(btn)
-        holder = QFrame()
-        # Named, so the rule reaches this frame alone - an unnamed QFrame selector would put the
-        # border on the button and the icon label inside it too.
-        holder.setObjectName("cqPathCell")
-        holder.setStyleSheet(_path_cell_style())
+        holder = bordered_frame()
         holder.setLayout(cell)
         row.addWidget(holder)
     row.addStretch()

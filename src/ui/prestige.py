@@ -1,10 +1,11 @@
 """Prestige dialogs: the upgrade window, the scene, and the prompts around them."""
 from __future__ import annotations
 
-import os
 from typing import Callable
 from aqt.qt import (
+    QApplication,
     QDialog,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QMessageBox,
@@ -17,9 +18,10 @@ from aqt.qt import (
 from aqt.utils import tooltip
 from .. import dungeon as dungeon_mod, prestige as prestige_mod, shop as shop_mod, storage, xp
 from .assets import (
-    _pixmap_ui,
+    bordered_frame,
     exec_dialog,
     clear_layout,
+    content_height,
     _review_dialog_icon,
     equalize_button_widths,
     gem_counts_row_widget,
@@ -29,137 +31,238 @@ from .assets import (
     section_header,
 )
 from .assets import last_house_level
-from .constants import _DIALOG_BUTTON_MIN_WIDTH, _DIALOG_CONTENT_MARGINS, _PRESTIGE_DIALOG_WIDTH
+from .constants import (
+    _DIALOG_BUTTON_MIN_WIDTH,
+    _DIALOG_CONTENT_MARGINS,
+    _PRESTIGE_GEM_ICON_PX,
+    _PRESTIGE_DIALOG_MIN_WIDTH,
+    _PRESTIGE_DIALOG_WIDTH,
+)
 from .hover_tip import set_hover_tip
 
-# Matches the star the CollectQuest panel puts in front of its own prestige line.
-_PRESTIGE_STAR_PX = 18
+# The scene's full size, as the unlock and game-finished prompts show it.
+_SCENE_SIZE = (260, 180)
+# How tall the fade over cut-off contents is.
+_FADE_PX = 28
+# Inside a section's border: left, top, right, bottom.
+_BOX_MARGINS = (8, 6, 8, 8)
 
-def _add_prestige_summary_row(layout, prestige_count: int, available: int) -> None:
-    """One star and the summary beside it, like the CollectQuest panel's row."""
+
+class _Fade(QWidget):
+    """Fades whatever is under it into the window's background, top to bottom."""
+
+    def __init__(self, parent: QWidget):
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+
+    def paintEvent(self, event) -> None:
+        from aqt.qt import QColor, QLinearGradient, QPainter, QPalette
+
+        end = self.palette().color(QPalette.ColorRole.Window)
+        start = QColor(end)
+        start.setAlpha(0)
+        gradient = QLinearGradient(0, 0, 0, self.height())
+        gradient.setColorAt(0, start)
+        gradient.setColorAt(1, end)
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), gradient)
+        painter.end()
+
+
+class _BottomClip(QWidget):
+    """Holds `inner` at its own height and cuts off what doesn't fit, so the window can be made
+    shorter than its contents while whatever sits below this stays in view."""
+
+    def __init__(self, inner: QWidget, parent: QWidget | None = None):
+        super().__init__(parent)
+        self._inner = inner
+        inner.setParent(self)
+        self._fade = _Fade(self)
+        self._fade.hide()
+        policy = self.sizePolicy()
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
+
+    def _needed(self, width: int) -> int:
+        h = self._inner.heightForWidth(width) if self._inner.hasHeightForWidth() else -1
+        return h if h >= 0 else self._inner.sizeHint().height()
+
+    def sizeHint(self):
+        return self._inner.sizeHint()
+
+    def minimumSizeHint(self):
+        from aqt.qt import QSize
+
+        return QSize(self._inner.minimumSizeHint().width(), 0)
+
+    def hasHeightForWidth(self) -> bool:
+        return True
+
+    def heightForWidth(self, width: int) -> int:
+        return self._needed(width)
+
+    def shows_all(self) -> bool:
+        return self.height() >= self._needed(self.width())
+
+    def refresh(self) -> None:
+        """Pass a change in `inner`'s size on to the window. Qt only does so while it shows."""
+        self.updateGeometry()
+        self._place()
+
+    def _place(self) -> None:
+        needed = self._needed(self.width())
+        self._inner.setGeometry(0, 0, self.width(), max(self.height(), needed))
+        # Only while something is cut off, so a window tall enough shows its last line plainly.
+        cut = needed > self.height()
+        self._fade.setVisible(cut)
+        if cut:
+            self._fade.setGeometry(0, self.height() - _FADE_PX, self.width(), _FADE_PX)
+            self._fade.raise_()
+
+    def resizeEvent(self, event) -> None:
+        self._place()
+
+    def event(self, event) -> bool:
+        if event.type() == event.Type.LayoutRequest:
+            self.refresh()
+        return super().event(event)
+
+
+def _screen_room(widget: QWidget) -> tuple[int, int]:
+    """Nine tenths of the free width and height of the screen `widget` is on."""
+    screen = widget.screen() or QApplication.primaryScreen()
+    if screen is None:
+        return 1600, 900
+    free = screen.availableGeometry()
+    return int(free.width() * 0.9), int(free.height() * 0.9)
+
+
+def _add_prestige_header(layout, prestige_count: int, available: int) -> None:
+    """The scene beside the title and the counts under it, as the Items window opens."""
+    from .constants import _DETAIL_TITLE_STYLE, _HEADER_ICON_GAP, _PRESTIGE_HEADER_SCENE_PX
+
     row = QHBoxLayout()
-    if prestige_count > 0:
-        star_pm = _pixmap_ui("ui/prestige.png", height=_PRESTIGE_STAR_PX)
-        if star_pm:
-            star_lbl = QLabel()
-            star_lbl.setPixmap(star_pm)
-            row.addWidget(star_lbl)
-    # Before the first prestige the count and the points are both necessarily zero, and a line of
-    # zeroes is what every player meets on opening this window. It says so in words instead.
-    if prestige_count <= 0:
-        text = "No prestige yet"
-    else:
-        text = (
-            f"Prestiged {prestige_count} time{'s' if prestige_count != 1 else ''}"
-            f"  •  Available points: {available}"
-        )
-    summary = QLabel(text)
-    summary.setStyleSheet("color: #888; font-size: 12px;")
-    row.addWidget(summary)
-    row.addStretch()
+    row.setSpacing(_HEADER_ICON_GAP)
+    w, h = _SCENE_SIZE
+    side = _PRESTIGE_HEADER_SCENE_PX
+    # Trimmed near the platform's width, as the glow's sides would only push the text away.
+    pm = _prestige_scene_pixmap(round(side * w / h), side, trim=0.75)
+    if pm is not None:
+        icon = QLabel()
+        icon.setPixmap(pm)
+        row.addWidget(icon)
+    text = QVBoxLayout()
+    text.setSpacing(1)
+    text.addStretch()
+    title = QLabel("Prestige")
+    title.setStyleSheet(_DETAIL_TITLE_STYLE)
+    text.addWidget(title)
+    text.addWidget(QLabel(f"Prestiged times: {prestige_count}"))
+    text.addWidget(QLabel(f"Available points: {available}"))
+    text.addStretch()
+    row.addLayout(text, 1)
     layout.addLayout(row)
 
 
+def _prestige_scene_pixmap(width: int, height: int, trim: float = 1.0):
+    """Back glow, platform and hero from images/prestige/, layered into one pixmap, or None if
+    none of them is installed. `trim` keeps that share of the width, the glow squeezed in whole."""
+    from aqt.qt import QPainter, QPixmap
+
+    layers = {}
+    for name, path in (
+        ("back_glow", "prestige/back_glow.png"),
+        ("platform", "prestige/platform.png"),
+        ("hero", "prestige/hero.png"),
+    ):
+        pm = QPixmap(image_path(path))
+        if not pm.isNull():
+            layers[name] = pm
+    if not layers:
+        return None
+    smooth = Qt.TransformationMode.SmoothTransformation
+    scale = height / _SCENE_SIZE[1]
+    canvas_w = round(width * trim)
+    shift = (canvas_w - width) // 2
+    canvas = QPixmap(canvas_w, height)
+    canvas.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(canvas)
+    if "back_glow" in layers:
+        # Cut at its sides, the glow's faint edge shows as a line on a dark background.
+        ratio = Qt.AspectRatioMode
+        fit = ratio.KeepAspectRatioByExpanding if trim == 1 else ratio.IgnoreAspectRatio
+        bg = layers["back_glow"].scaled(canvas_w, height, fit, smooth)
+        painter.drawPixmap(0, (height - bg.height()) // 2, bg)
+    if "platform" in layers:
+        plat = layers["platform"].scaledToWidth(int(width * 0.7), smooth)
+        painter.drawPixmap(
+            (width - plat.width()) // 2 + shift, height - plat.height() - round(4 * scale), plat
+        )
+    if "hero" in layers:
+        hero = layers["hero"].scaled(
+            int(width * 0.55), int(height * 0.9), Qt.AspectRatioMode.KeepAspectRatio, smooth
+        )
+        # Centered, standing a little above the platform's bottom edge.
+        top = max(0, height - hero.height() - round(24 * scale))
+        painter.drawPixmap((width - hero.width()) // 2 + shift, top, hero)
+    painter.end()
+    return canvas
+
+
 def _build_prestige_scene(parent: QWidget | None) -> QWidget:
-    """Character scene for the prestige UI: back glow, platform and the hero from images/prestige/,
-    stacked as overlapping child labels."""
-    from aqt.qt import QPixmap
-
-    bg_path = image_path("prestige/back_glow.png")
-    platform_path = image_path("prestige/platform.png")
-    char_path = image_path("prestige/hero.png")
-
-    has_any = any(os.path.isfile(p) for p in (bg_path, platform_path, char_path))
-    if not has_any:
-        # Fallback: reuse the scroll/letter icon from the review prompt if available.
-        w = QWidget(parent)
-        layout = QVBoxLayout(w)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        icon = _review_dialog_icon()
-        if icon:
-            layout.addWidget(icon)
-        else:
-            layout.addWidget(QLabel("Prestige"))
-        return w
-
-    # Base widget with fixed size; children are absolutely positioned.
-    base = QWidget(parent)
-    base.setFixedSize(260, 180)
-
-    # Background glow
-    if os.path.isfile(bg_path):
-        bg_pm = QPixmap(bg_path)
-        if not bg_pm.isNull():
-            bg_pm = bg_pm.scaled(
-                base.width(),
-                base.height(),
-                Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            bg_lbl = QLabel(base)
-            bg_lbl.setPixmap(bg_pm)
-            bg_lbl.resize(base.size())
-            bg_lbl.move(0, 0)
-
-    # Platform (back relative to character)
-    if os.path.isfile(platform_path):
-        plat_pm = QPixmap(platform_path)
-        if not plat_pm.isNull():
-            plat_pm = plat_pm.scaledToWidth(
-                int(base.width() * 0.7),
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            plat_lbl = QLabel(base)
-            plat_lbl.setPixmap(plat_pm)
-            pw = plat_pm.width()
-            ph = plat_pm.height()
-            plat_lbl.resize(pw, ph)
-            plat_lbl.move((base.width() - pw) // 2, base.height() - ph - 4)
-
-    # Character (front)
-    if os.path.isfile(char_path):
-        char_pm = QPixmap(char_path)
-        if not char_pm.isNull():
-            char_pm = char_pm.scaled(
-                int(base.width() * 0.55),
-                int(base.height() * 0.9),
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            char_lbl = QLabel(base)
-            char_lbl.setPixmap(char_pm)
-            cw = char_pm.width()
-            ch = char_pm.height()
-            char_lbl.resize(cw, ch)
-            # Center horizontally, slightly above platform with a small extra upward offset.
-            char_lbl.move((base.width() - cw) // 2, max(0, base.height() - ch - 24))
-
-    # Wrap base into a container so layouts can center it easily.
+    """The full-size scene, centered, for the prestige prompts."""
+    pm = _prestige_scene_pixmap(*_SCENE_SIZE)
     container = QWidget(parent)
     outer = QHBoxLayout(container)
     outer.setContentsMargins(0, 0, 0, 0)
     outer.setSpacing(0)
+    if pm is None:
+        # Fallback: reuse the scroll/letter icon from the review prompt if available.
+        icon = _review_dialog_icon()
+        outer.addWidget(icon if icon else QLabel("Prestige"))
+        return container
+    scene = QLabel(container)
+    scene.setPixmap(pm)
     outer.addStretch()
-    outer.addWidget(base)
+    outer.addWidget(scene)
     outer.addStretch()
     return container
 
 
-def _effect_row(title: str, effect: str, muted: bool = False) -> QHBoxLayout:
-    """A prestige shop row up to its Buy column: the title, then the effect in grey on the right.
-    muted greys the title too."""
+def _effect_row(title: str, effect: str, muted: bool = False, note: str = "") -> QHBoxLayout:
+    """A row up to its Buy column: the title, `note` after it small and gray, and the effect under
+    it, as the Items window lists an item. muted greys the title too."""
+    from html import escape
+    from .constants import _MUTED_STAT_STYLE
+
     row = QHBoxLayout()
-    # Indented and unbolded, so the heading is the only thing above them that reads as one.
-    title_lbl = QLabel(f"  {title}")
+    col = QVBoxLayout()
+    col.setSpacing(2)
+    # One line each, unlike the Items window's: wrapping let the boxes squeeze each other.
+    text = escape(title)
+    if note:
+        text += f' <span style="{_MUTED_STAT_STYLE}">({escape(note).replace(" ", "&nbsp;")})</span>'
+    title_lbl = QLabel(text)
+    title_lbl.setTextFormat(Qt.TextFormat.RichText)
     if muted:
         title_lbl.setStyleSheet("color: #888;")
-    row.addWidget(title_lbl)
-    row.addStretch()
+    col.addWidget(title_lbl)
     effect_lbl = QLabel(effect)
-    effect_lbl.setStyleSheet("color: #888; font-size: 11px;")
-    row.addWidget(effect_lbl)
+    effect_lbl.setStyleSheet(_MUTED_STAT_STYLE)
+    col.addWidget(effect_lbl)
+    row.addLayout(col, 1)
     return row
+
+
+def _section_box(icon: str | None = None, title: str | None = None):
+    """A bordered box like a Dungeon pathway's, with its section heading inside if given. Returns the
+    frame and the layout to fill."""
+    frame = bordered_frame()
+    box = QVBoxLayout(frame)
+    box.setContentsMargins(*_BOX_MARGINS)
+    if title:
+        box.addLayout(section_header(icon, title))
+    return frame, box
 
 
 def _add_upgrade_rows(
@@ -185,7 +288,7 @@ def _add_upgrade_rows(
         key = upgrade["key"]
         level = levels[key]
         total = f"{level * upgrade['step']}{upgrade['unit']}"
-        row = _effect_row(f"{upgrade['title']} — Lvl {level} · {total}", upgrade["effect"])
+        row = _effect_row(upgrade["title"], upgrade["effect"], note=f"Lvl {level} · {total}")
         cost = prestige_mod.upgrade_cost(level, key)
         btn = QPushButton(f"Buy ({cost} pt)")
         btn.setEnabled(available >= cost)
@@ -246,7 +349,7 @@ def _add_refinement_row(layout, data: dict, on_change: Callable[[], None]) -> li
     key = "refinement"
     level = prestige_mod.upgrade_levels(data)[key]
     top = prestige_mod.refinement_max_level(data)
-    title = f"Refinement — Lvl {level}" + (f" · up to level {top}" if level else "")
+    note = f"Lvl {level}" + (f" · up to level {top}" if level else "")
     maxed = level >= shop_mod.REFINEMENT_BANDS_MAX
     step = shop_mod.CRAFT_LEVELS_PER_GEM
     if maxed:
@@ -256,7 +359,7 @@ def _add_refinement_row(layout, data: dict, on_change: Callable[[], None]) -> li
         effect = "Refine items and earn shards"
     else:
         effect = f"Refine items of levels {top + 1}–{top + step}"
-    row = _effect_row(title, effect)
+    row = _effect_row("Refinement", effect, note=note)
     if maxed:
         control = QLabel("Maxed")
         control.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -289,7 +392,8 @@ def _add_gem_trade_rows(layout, data: dict, on_change: Callable[[], None]) -> No
     gem_row.addStretch()
     layout.addLayout(gem_row)
 
-    trade_btn = QPushButton(f"Trade ({each} each)")
+    # Just "Trade": the line above says how many, and the longer label set the window's width.
+    trade_btn = QPushButton("Trade")
     trade_btn.setEnabled(prestige_mod.can_trade_gems(data))
 
     def on_trade() -> None:
@@ -301,60 +405,63 @@ def _add_gem_trade_rows(layout, data: dict, on_change: Callable[[], None]) -> No
     trade_btn.clicked.connect(on_trade)
     # Trade sits beside the gem counts rather than the line above, which is too long to share a row.
     gem_counts_row = QHBoxLayout()
-    gem_counts_row.addWidget(gem_counts_row_widget(data.get("gems", shop_mod.default_gems())))
+    # A little smaller than the shop's, so this box doesn't outgrow the Stat upgrades beside it.
+    gems = data.get("gems", shop_mod.default_gems())
+    gem_counts_row.addWidget(gem_counts_row_widget(gems, icon_px=_PRESTIGE_GEM_ICON_PX))
     gem_counts_row.addStretch()
     gem_counts_row.addWidget(trade_btn)
     layout.addLayout(gem_counts_row)
-    layout.addSpacing(12)
 
 
-def _points_preview(data: dict, level: int) -> tuple[int, str, list[str]]:
-    """Current total, its headline, and the lines the total breaks down into."""
+def _points_preview(data: dict, level: int) -> tuple[int, list[str]]:
+    """Current total and the sources it breaks down into."""
     level_pts = prestige_mod.prestige_points_gain(level)
     item_pts = prestige_mod.prestige_item_points(
         level, data.get("owned_collectibles") or [], shop_mod.quality_map(data)
     )
     gem_pts = int(data.get("pending_prestige_points_from_gems", 0) or 0)
     total = level_pts + item_pts + gem_pts
-    plural = "" if total == 1 else "s"
-    text = f"Prestiging now (level {level}) will grant {total} prestige point{plural}."
     parts = [f"{level_pts} from level"]
     if item_pts > 0:
         parts.append(f"{item_pts} from items")
     if gem_pts > 0:
         parts.append(f"{gem_pts} from gem trade" + ("" if gem_pts == 1 else "s"))
-    return total, text, parts
+    return total, parts
 
 
 def _add_points_info(layout, data: dict, level: int) -> None:
     """What prestiging now pays and how points are earned."""
+    sentences = []
+    parts: list[str] = []
     # Gated like the Prestige button, so "Prestiging now..." is never claimed while it isn't on offer.
     if prestige_mod.can_prestige(level):
-        _, headline, parts = _points_preview(data, level)
-        preview_lbl = QLabel(headline)
-        preview_lbl.setStyleSheet("color: #888; font-size: 12px; font-weight: bold;")
-        layout.addWidget(preview_lbl)
-        # Bullets off the headline, which they made too wide; nothing to break down with one part.
-        if len(parts) >= 2:
-            breakdown_lbl = QLabel("\n".join(f"•  {p}" for p in parts))
-            breakdown_lbl.setStyleSheet("color: #888; font-size: 12px;")
-            layout.addWidget(breakdown_lbl)
-
+        total, parts = _points_preview(data, level)
+        sentences.append(
+            f"Prestiging now (level {level}) will grant "
+            f"<b>{total} prestige point{'' if total == 1 else 's'}</b>."
+        )
     # Omitted when standing exactly on a step, where "in 0 levels" would say nothing.
     to_next_point = prestige_mod.levels_to_next_point(level)
     if to_next_point > 0:
-        next_point_lbl = QLabel(
-            f"Next prestige point in {to_next_point} "
-            + ("level" if to_next_point == 1 else "levels")
-        )
-        next_point_lbl.setStyleSheet("color: #888; font-size: 12px;")
-        layout.addWidget(next_point_lbl)
+        levels = f"{to_next_point} level{'' if to_next_point == 1 else 's'}"
+        sentences.append(f"Next prestige point in <b>{levels}</b>.")
+    if sentences:
+        # Only the two numbers bold, so the line reads as text with its figures picked out.
+        summary_lbl = QLabel(" ".join(sentences))
+        summary_lbl.setTextFormat(Qt.TextFormat.RichText)
+        summary_lbl.setStyleSheet("color: #888; font-size: 12px;")
+        layout.addWidget(summary_lbl)
+    # One line under the summary; nothing to break down with one part.
+    if len(parts) >= 2:
+        breakdown_lbl = QLabel("Sources: " + ", ".join(parts))
+        breakdown_lbl.setStyleSheet("color: #888; font-size: 12px;")
+        layout.addWidget(breakdown_lbl)
 
     base_pts = prestige_mod.PRESTIGE_POINTS_AT_UNLOCK
     explain = QLabel(
         f"You gain {base_pts} prestige point{'' if base_pts == 1 else 's'} at level "
         f"{prestige_mod.PRESTIGE_MIN_LEVEL}, +1 per {prestige_mod.LEVELS_PER_EXTRA_POINT} "
-        "levels above it.\nSome collectibles grant extra points on top."
+        "levels above it. Some collectibles grant extra points on top."
     )
     explain.setWordWrap(True)
     explain.setStyleSheet("color: #888; font-size: 12px;")
@@ -444,22 +551,60 @@ def show_prestige_dialog(
     d = QDialog(parent)
     d.setWindowTitle("CollectQuest — Prestige")
     outer = QVBoxLayout(d)
-    content = QWidget(d)
-    layout = QVBoxLayout(content)
+    body = QWidget(d)
+    body_layout = QVBoxLayout(body)
     # Nested like the CollectQuest window, so the two share their padding.
-    layout.setContentsMargins(*_DIALOG_CONTENT_MARGINS)
-    outer.addWidget(content)
+    body_layout.setContentsMargins(*_DIALOG_CONTENT_MARGINS)
+    outer.addWidget(body)
+    content = QWidget()
+    layout = QVBoxLayout(content)
+    layout.setContentsMargins(0, 0, 0, 0)
+    # A window too short for everything cuts the contents off, never the buttons below them.
+    clip = _BottomClip(content, body)
+    body_layout.addWidget(clip, 1)
+    button_layout = QVBoxLayout()
+    body_layout.addLayout(button_layout)
 
     # Repopulated in place by rebuild(), never rebound, so the closures keep reading the current save.
     data = storage.load()
 
+    def catch_up() -> None:
+        """The clip box passes size changes up a step behind a layout, and before the window shows
+        not at all; pass them on now."""
+        clip.refresh()
+        body.updateGeometry()
+
+    def fit(fitted: bool, showed_all: bool = False) -> None:
+        """Refit without pinning the minimum width to the content's; a window dragged narrower
+        than its content keeps its width, and one dragged shorter its height."""
+        try:
+            catch_up()
+            if fitted:
+                refit_dialog(d)
+            else:
+                d.resize(d.width(), min(d.height(), content_height(d, d.width())))
+            if showed_all:
+                # Grown too, so a new row or line isn't cut off in a window that showed everything.
+                d.resize(d.width(), min(content_height(d, d.width()), _screen_room(d)[1]))
+            d.setMinimumWidth(_PRESTIGE_DIALOG_MIN_WIDTH)
+        except RuntimeError:
+            pass  # closed before the timer fired
+
+    def fits() -> bool:
+        return d.width() >= d.minimumSizeHint().width()
+
     def rebuild() -> None:
         """Re-read the save and redraw the contents in place, as the shop does."""
+        fitted, showed_all = fits(), clip.shows_all()
         data.clear()
         data.update(storage.load())
         clear_layout(layout)
+        clear_layout(button_layout)
         _build_content()
-        QTimer.singleShot(0, lambda: refit_dialog(d))
+        catch_up()
+        # Not on the first build: the opening size below is already fitted, and to the screen.
+        if d.isVisible():
+            QTimer.singleShot(0, lambda: fit(fitted, showed_all))
 
     def save_and_rebuild() -> None:
         storage.save(data)
@@ -470,38 +615,62 @@ def show_prestige_dialog(
         on_refresh()
         # Stays open: the points just granted are almost always spent right away.
         rebuild()
-        d.installEventFilter(RefitOnActivate(d))
+        d.installEventFilter(RefitOnActivate(d, lambda: fit(fits())))
 
     def _build_content() -> None:
         prestige_count = int(data.get("prestige_count", 0) or 0)
         if prestige_count == 0 and int(data.get("prestige_points_total", 0) or 0) > 0:
             prestige_count = 1
-        layout.addWidget(_build_prestige_scene(content))
-        layout.addSpacing(4)
-        _add_prestige_summary_row(layout, prestige_count, prestige_mod.available_prestige_points(data))
+        _add_prestige_header(layout, prestige_count, prestige_mod.available_prestige_points(data))
+        layout.addSpacing(8)
         # Stats grow what a run earns; Boosts & unlocks are what each run begins with or can do.
-        layout.addSpacing(8)
-        layout.addLayout(section_header("ui/stats.png", "Stat upgrades"))
-        buy_controls = _add_upgrade_rows(layout, data, save_and_rebuild, starting=False)
-        layout.addSpacing(8)
-        layout.addLayout(section_header("ui/boost.png", "Boosts & unlocks"))
-        buy_controls += _add_upgrade_rows(layout, data, save_and_rebuild, starting=True)
-        buy_controls += _add_refinement_row(layout, data, save_and_rebuild)
-        buy_controls += _add_unlock_rows(layout, data, save_and_rebuild)
-        layout.addSpacing(8)
+        stats_frame, stats = _section_box("ui/stats.png", "Stat upgrades")
+        buy_controls = _add_upgrade_rows(stats, data, save_and_rebuild, starting=False)
+        stats.addStretch()
+        boosts_frame, boosts = _section_box("ui/boost.png", "Boosts & unlocks")
+        buy_controls += _add_upgrade_rows(boosts, data, save_and_rebuild, starting=True)
+        buy_controls += _add_refinement_row(boosts, data, save_and_rebuild)
+        buy_controls += _add_unlock_rows(boosts, data, save_and_rebuild)
+        boosts.addStretch()
         # One width, so a two-digit cost doesn't push its effect text out of line with the others.
         equalize_button_widths(*buy_controls)
-        _add_gem_trade_rows(layout, data, save_and_rebuild)
+        gem_frame, gem = _section_box()
+        _add_gem_trade_rows(gem, data, save_and_rebuild)
+        # Stat upgrades down the left; Boosts & unlocks over the gem trade on the right.
+        columns = QGridLayout()
+        columns.setSpacing(8)
+        columns.addWidget(stats_frame, 0, 0, 2, 1)
+        columns.addWidget(boosts_frame, 0, 1)
+        columns.addWidget(gem_frame, 1, 1)
+        columns.setRowStretch(0, 1)
+        # One width for both columns, so the spare goes between Stat upgrades' labels and buttons.
+        # On the columns, not the boxes, which still shrink with a window dragged narrower.
+        frames = (stats_frame, boosts_frame, gem_frame)
+        for frame in frames:
+            frame.ensurePolished()  # so the small effect font counts
+        even = max(f.minimumSizeHint().width() for f in frames)
+        for col in (0, 1):
+            columns.setColumnMinimumWidth(col, even)
+            columns.setColumnStretch(col, 1)
+        layout.addLayout(columns)
+        layout.addSpacing(8)
         level, _, _ = xp.xp_progress_in_level(data.get("total_xp", 0))
         _add_points_info(layout, data, level)
+        layout.addSpacing(6)
         # Any spare height collects above the buttons instead of spreading between the labels.
         layout.addStretch()
-        _add_prestige_buttons(layout, d, data, level, on_prestiged)
+        _add_prestige_buttons(button_layout, d, data, level, on_prestiged)
 
     rebuild()
     # Widened, not pinned: at its natural width the effect column presses against the upgrade titles.
-    d.adjustSize()
-    d.resize(max(_PRESTIGE_DIALOG_WIDTH, d.width()), d.height())
+    # Big enough for everything, up to the screen; adjustSize would stop at two thirds of it. The
+    # parent's screen, as the window has none of its own until it shows.
+    max_w, max_h = _screen_room(parent if parent is not None else d)
+    width = min(max(_PRESTIGE_DIALOG_WIDTH, d.sizeHint().width()), max_w)
+    # Can be dragged smaller, like the CollectQuest window. Set first, or the resize stops at the
+    # content's width.
+    d.setMinimumWidth(_PRESTIGE_DIALOG_MIN_WIDTH)
+    d.resize(width, min(content_height(d, width), max_h))
     exec_dialog(d)
 
 

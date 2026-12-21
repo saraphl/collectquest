@@ -314,6 +314,23 @@ def add_detail_window_header(layout, icon: str, title: str, count: str, beneath=
     layout.addLayout(header)
 
 
+def bordered_frame():
+    """A frame with the slim rounded border a Dungeon pathway has, in the current theme's shade."""
+    from aqt.qt import QFrame
+    from .constants import _BOX_BORDER_DARK, _BOX_BORDER_LIGHT, _BOX_BORDER_PX, _BOX_RADIUS
+
+    frame = QFrame()
+    # Named, so the rule reaches this frame alone - an unnamed QFrame selector would put the border
+    # on the frames inside it too.
+    frame.setObjectName("cqBox")
+    border = _BOX_BORDER_DARK if night_mode() else _BOX_BORDER_LIGHT
+    frame.setStyleSheet(
+        "QFrame#cqBox { border: %dpx solid %s; border-radius: %dpx; }"
+        % (_BOX_BORDER_PX, border, _BOX_RADIUS)
+    )
+    return frame
+
+
 def night_mode() -> bool:
     """Whether Anki is in its dark theme. False if the theme manager cannot be reached."""
     try:
@@ -655,7 +672,7 @@ def clear_layout(layout) -> None:
             clear_layout(item.layout())
 
 
-def gem_counts_row_widget(gems: dict) -> QWidget:
+def gem_counts_row_widget(gems: dict, icon_px: int = 24) -> QWidget:
     """One icon + "xN" per gem color, left-aligned. Shared so the shop and the prestige window
     show the same row instead of two hand-tuned copies."""
     from .. import shop as shop_mod
@@ -666,7 +683,7 @@ def gem_counts_row_widget(gems: dict) -> QWidget:
     row.setSpacing(3)  # 1px less than default
     for color, img_name in shop_mod.GEM_COLORS:
         cnt = gems.get(color, 0) or 0  # a stored null would otherwise render as "xNone"
-        pm = _pixmap(img_name, 24)
+        pm = _pixmap(img_name, icon_px)
         if pm:
             row.addWidget(_label_with_pixmap(pm, QLabel(f"\u00d7{cnt}")))
         else:

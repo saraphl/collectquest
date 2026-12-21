@@ -10,9 +10,13 @@ _ATTENTION_COLOR_LIGHT = "#b45309"
 # Item quality title colors, (light, dark) per tier; each above 4.5:1 on its theme's backgrounds.
 _QUALITY_COLORS = {1: ("#1b7a30", "#5cd65c"), 2: ("#7b3fbf", "#b98cff")}
 
-# The slim frame around a pathway's icon and button; two overlays, one per theme.
-_PATH_CELL_BORDER_DARK = "rgba(255, 255, 255, 0.16)"
-_PATH_CELL_BORDER_LIGHT = "rgba(0, 0, 0, 0.16)"
+# The slim frame around a Dungeon pathway and the prestige window's sections; two overlays, one
+# per theme.
+_BOX_BORDER_DARK = "rgba(255, 255, 255, 0.16)"
+_BOX_BORDER_LIGHT = "rgba(0, 0, 0, 0.16)"
+_BOX_RADIUS = 4
+# The frame's own line, counted in the width too: the border sits outside the contents rect.
+_BOX_BORDER_PX = 1
 
 # Hover tips as (background, text, border): Anki's raised-panel colors, since its own tooltip color
 # matches the window and relies on a compositor shadow that an in-window tip doesn't get.
@@ -51,6 +55,13 @@ _DIALOG_BUTTON_MIN_WIDTH = 110
 # Opening width for the prestige window. Wider than its content strictly needs, so the gray
 # effect text on each upgrade row keeps clear of the title beside it.
 _PRESTIGE_DIALOG_WIDTH = 540
+# How narrow it can be dragged; below its content's width the content overflows past the right edge.
+_PRESTIGE_DIALOG_MIN_WIDTH = 260
+# Gem icons in the prestige window's trade box; the shop and the Dungeon window draw them at 24.
+_PRESTIGE_GEM_ICON_PX = 22
+# Height of the hero scene in the prestige window's header. Its padding leaves the hero and platform
+# about the Items window's icon size.
+_PRESTIGE_HEADER_SCENE_PX = 90
 
 # Padding the CollectQuest window adds inside the dialog's own margins; the prestige and milestones
 # windows match it.
