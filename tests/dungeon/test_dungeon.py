@@ -317,11 +317,12 @@ def _the_treasure_has_to_be_found_not_handed_over_with_the_last_pathway():
     check("and pays its XP", paid >= dungeon.XP_TREASURE, True)
 
 
-def _found_items_stay_distinct():
-    print("\nfound items stay distinct")
-    random.seed(13)
+def _found_items_stay_distinct(seed):
+    """100 dungeons, taking an item wherever one is offered: the way to stress the loot pool."""
+    print(f"\nfound items stay distinct (seed {seed})")
+    random.seed(seed)
     several = 0
-    for trial in range(400):
+    for trial in range(100):
         d = fresh()
         while not dungeon.is_active(d):
             dungeon.on_review(d, 3, 30)
@@ -330,7 +331,6 @@ def _found_items_stay_distinct():
             guard += 1
             dungeon.on_review(d, 3, 30)
             if dungeon.pending(d):
-                # Take an item wherever one is offered, which is the way to stress the pool.
                 paths = dungeon.pending(d)["paths"]
                 idx = next((i for i, o in enumerate(paths) if o.get("item")), 0)
                 dungeon.choose_path(d, idx)
@@ -345,6 +345,27 @@ def _found_items_stay_distinct():
                 break
     check("several items in one dungeon happen", several > 0, True)
     check("never the same item twice, in either tier", "one item found twice in a dungeon" in FAILS, False)
+
+
+# Four runs of 100 in parallel, rather than one of 400: about a quarter of the wait.
+def _found_items_stay_distinct_13():
+    _found_items_stay_distinct(13)
+
+
+def _found_items_stay_distinct_14():
+    _found_items_stay_distinct(14)
+
+
+def _found_items_stay_distinct_15():
+    _found_items_stay_distinct(15)
+
+
+def _found_items_stay_distinct_16():
+    _found_items_stay_distinct(16)
+
+
+def _a_found_item_keeps_its_line_out_of_the_pool():
+    print("\na found item keeps its line out of the pool")
     pool = lambda found: {c["id"] for c in dungeon._loot_pool(
         {"owned_collectibles": [], "dungeon": {"active": True, "picked": [{"took": {"item": i}} for i in found]}},
         120)}
@@ -1253,11 +1274,16 @@ def _the_gem_scrambler():
     d["dungeon"]["scrambler"] = {"waiting": True}
     random.seed(4)
     record = dungeon.resolve_scrambler(d, True)
-    check("record", record, {"scrambled": True, "gems": 40, "fee": 4})
+    check("record", record, {"scrambled": True, "gems": 40, "fee": 4, "after": 0})
     check("36 come back", dungeon.held_gems(d), 36)
     check("in more than one color", sum(1 for n in d["gems"].values() if n) > 1, True)
     check("summary", dungeon.scrambler_summary(record), "40 gems scrambled, out of which 4 destroyed")
     check("answering twice does nothing", dungeon.resolve_scrambler(d, True), None)
+    # It notes how many pathways were taken before it, for the history to place it.
+    d = ahead()
+    d["dungeon"]["picked"] = [{"took": {"kind": "gold", "gold": 30}}] * 2
+    d["dungeon"]["scrambler"] = {"waiting": True}
+    check("notes the pathways before it", dungeon.resolve_scrambler(d, False).get("after"), 2)
 
     # Below the minimum it is skipped, and the dungeon keeps its one scrambler for later.
     d = ahead(gems=dungeon.SCRAMBLER_MIN_GEMS - 1, counter=mid - 1)
@@ -1331,7 +1357,7 @@ def _the_gem_scrambler():
     check("backlog stops at a manual scrambler", dungeon.scrambler_waiting(d), True)
     d[dungeon.KEY_AUTO_SCRAMBLE] = "ignore"
     review_rewards.resolve_dungeon_backlog(d)
-    check("and answers it when set", dungeon.scrambler_result(d), {"scrambled": False})
+    check("and answers it when set", dungeon.scrambler_result(d), {"scrambled": False, "after": 0})
     # A choice made for the backlog wins over the setting, and goes when the bank runs dry.
     d = ahead()
     d["dungeon"]["scrambler"] = {"waiting": True}
@@ -1400,7 +1426,11 @@ SECTIONS = [
     _unmarked_outcomes_200k_draws,
     _a_full_dungeon_driven_through_apply_one_review,
     _the_treasure_has_to_be_found_not_handed_over_with_the_last_pathway,
-    _found_items_stay_distinct,
+    _found_items_stay_distinct_13,
+    _found_items_stay_distinct_14,
+    _found_items_stay_distinct_15,
+    _found_items_stay_distinct_16,
+    _a_found_item_keeps_its_line_out_of_the_pool,
     _only_a_taken_unique_path_closes_the_offer,
     _the_pool_empties_cleanly,
     _tier_two_replaces_tier_one,

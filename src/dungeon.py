@@ -912,6 +912,8 @@ def resolve_scrambler(data: dict[str, Any], scramble: bool) -> dict[str, Any] | 
             gems[shop.random_gem_color()] += 1
         data["gems"] = gems
         record.update(scrambled=True, gems=count, fee=fee)
+    # The pathways taken before it, so the history lists it where it stood.
+    record["after"] = len(picks(data))
     state["scrambler"] = record
     return record
 

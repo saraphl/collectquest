@@ -142,37 +142,44 @@ def check_runs(tz):
 _ANKI_PROBE = """
 import os, sys, tempfile
 from anki.collection import Collection
-with tempfile.TemporaryDirectory() as tmp:
-    path = os.path.join(tmp, "c.anki2")
-    col = Collection(path)
-    col.set_config("rollover", int(sys.argv[1]))
-    col.close()
-    col = Collection(path)
-    print((col.sched.day_cutoff - 86400) * 1000)
-    col.close()
+for rollover in map(int, sys.argv[1:]):
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "c.anki2")
+        col = Collection(path)
+        col.set_config("rollover", rollover)
+        col.close()
+        col = Collection(path)
+        print(rollover, (col.sched.day_cutoff - 86400) * 1000)
+        col.close()
 """
+ROLLOVERS = (0, 1, 2, 3, 4, 12, 23, 24)  # 24 is stored as is, and Anki caps it at 23
 
 
 def check_against_anki(tz):
-    """Today's start as Anki's scheduler has it; one process per case, as the backend caches its
-    day cutoff and timezone. Returns None when the anki package is unavailable."""
+    """Today's start as Anki's scheduler has it, for every rollover. One process per timezone, each
+    rollover in a fresh collection, since the backend keeps its cutoff per collection; a process
+    per case gave the same answers at twice the CPU. Returns None when anki is unavailable."""
     failures, checked = [], 0
-    for rollover in (0, 1, 2, 3, 4, 12, 23, 24):  # 24 is stored as is, and Anki caps it at 23
-        res = subprocess.run([sys.executable, "-c", _ANKI_PROBE, str(rollover)],
-                             env=dict(os.environ, TZ=tz), capture_output=True, text=True)
-        if res.returncode:
-            return None, res.stderr.strip().splitlines()[-1:]
-        anki_start = int(res.stdout.split()[-1])
+    res = subprocess.run([sys.executable, "-c", _ANKI_PROBE, *map(str, ROLLOVERS)],
+                         env=dict(os.environ, TZ=tz), capture_output=True, text=True)
+    if res.returncode:
+        return None, res.stderr.strip().splitlines()[-1:]
+    answers = dict(tuple(map(int, line.split()))
+                   for line in res.stdout.splitlines() if line.strip())
+    for rollover in ROLLOVERS:
         ours = streak.day_start_ms(_Col([], rollover))
         checked += 1
+        anki_start = answers.get(rollover)
         if ours != anki_start:
-            failures.append(f"ANKI tz={tz} rollover={rollover}: ours {(ours - anki_start) / 3600000:+.2f}h from Anki's")
+            shown = ("no answer" if anki_start is None
+                     else f"ours {(ours - anki_start) / 3600000:+.2f}h from Anki's")
+            failures.append(f"ANKI tz={tz} rollover={rollover}: {shown}")
     return checked, failures
 
 
 def _check_tz(tz):
-    """Every check for one timezone, in its own process since TZ is process-wide. The Anki probes
-    mostly wait on their subprocesses, so they run alongside the rest."""
+    """Every check for one timezone, in its own process since TZ is process-wide. The Anki probe
+    mostly waits on its subprocess, so it runs alongside the rest."""
     _set_tz(tz)
     days = _test_days(tz)
     with concurrent.futures.ThreadPoolExecutor(1) as probe:

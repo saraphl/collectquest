@@ -9,6 +9,7 @@ import importlib
 import os
 import pathlib
 import random
+import re
 import sys
 import types
 
@@ -1265,7 +1266,7 @@ dlg = opened(scrambler_state())
 next(b for b in dlg.findChildren(QtWidgets.QPushButton) if b.text() == "Scramble").click()
 settle()
 record = dungeon.scrambler_result(STATE)
-ok = (not dlg.isVisible() and record == {"scrambled": True, "gems": 40, "fee": 4}
+ok = (not dlg.isVisible() and record == {"scrambled": True, "gems": 40, "fee": 4, "after": 1}
       and dungeon.held_gems(STATE) == 36)
 print(f"  {'ok  ' if ok else 'FAIL'} Scramble rerolls and closes: {record}, {dungeon.held_gems(STATE)} gems")
 if not ok:
@@ -1289,24 +1290,73 @@ if not ok:
     FAILS.append("pathway did not chain into the scrambler")
 dlg.reject()
 
-for label, st, want in (
-    ("running", scrambler_state(scrambler={"scrambled": True, "gems": 40, "fee": 4}),
-     ["Gem scrambler:", "  40 gems scrambled, out of which 4 destroyed."]),
-    ("treasure", scrambler_state(scrambler={"scrambled": False}, treasure={"claimed": False}),
-     ["Gem scrambler ignored."]),
-    ("last dungeon", fresh(last_dungeon={"branchings": 1, "gold": 30, "gems": 0, "item": None,
-                                         "picked": [{"kind": "gold", "gold": 30}],
+def plain(text):
+    """The label as read: the scrambler line's invisible number and the markup left out."""
+    text = re.sub(r'<span style="color: transparent;">.*?</span>', "", text)
+    return re.sub("<[^>]+>", "", text).replace("&nbsp;", " ").strip()
+
+
+TWO_PICKS = [{"took": {"kind": "gold", "gold": 30}, "auto": False},
+             {"took": {"kind": "gems", "gems": 2}, "auto": False}]
+SCRAMBLED_40 = "Gem scrambler: 40 gems scrambled, out of which 4 destroyed"
+# One unnumbered line between the pathways it came between; a record without its place goes last.
+for label, st, line, before in (
+    ("running", scrambler_state(picked=TWO_PICKS,
+                                scrambler={"scrambled": True, "gems": 40, "fee": 4, "after": 1}),
+     SCRAMBLED_40, "1. 30g"),
+    ("treasure", scrambler_state(picked=TWO_PICKS, scrambler={"scrambled": False, "after": 2},
+                                 treasure={"claimed": False}),
+     "Gem scrambler: ignored", "2. 2 gems"),
+    ("last dungeon", fresh(last_dungeon={"branchings": 2, "gold": 30, "gems": 2, "item": None,
+                                         "picked": [{"kind": "gold", "gold": 30},
+                                                    {"kind": "gems", "gems": 2}],
                                          "scrambler": {"scrambled": False}}),
-     ["Gem scrambler ignored."]),
+     "Gem scrambler: ignored", "2. 2 gems"),
 ):
     use(st)
-    texts = build(f"history, {label}", lambda l: ui_dungeon.build_dungeon_content(l, noop))[1]
-    line = want[-1]
-    # An ignored one is a single line, with no header left above it.
-    ok = all(w in texts for w in want) and ("Gem scrambler:" in texts) == (len(want) == 2)
-    print(f"  {'ok  ' if ok else 'FAIL'} {label} lists the scrambler: {line}")
+    texts = [plain(t) for t in build(f"history, {label}",
+                                     lambda l: ui_dungeon.build_dungeon_content(l, noop))[1]]
+    at = texts.index(line) if line in texts else -1
+    ok = at > 0 and texts[at - 1] == before and "Gem scrambler:" not in texts
+    print(f"  {'ok  ' if ok else 'FAIL'} {label} lists the scrambler after {before!r}: "
+          f"{texts[at - 1:at + 1] if at > 0 else texts}")
     if not ok:
         FAILS.append(f"scrambler history, {label}")
+# Past their row limits the found items scroll in a box that tall; up to it they're listed plainly.
+LOOT_IDS = [c["id"] for c in shop.loot_collectibles()]
+
+
+def item_box(st, label):
+    use(st)
+    holder = build(label, lambda l: ui_dungeon.build_dungeon_content(l, noop))[0]
+    # The holder too, or Qt deletes the box with it before it's read.
+    return holder, next(iter(holder.findChildren(QtWidgets.QScrollArea)), None)
+
+
+for screen, limit in (("last dungeon", ui_dungeon._SUMMARY_ITEM_ROWS),
+                      ("treasure", ui_dungeon._TREASURE_ITEM_ROWS)):
+    for n in (limit, limit + 1):
+        took = [{"kind": "unmarked", "outcome": "unique", "item": cid} for cid in LOOT_IDS[:n]]
+        if screen == "treasure":
+            st = scrambler_state(picked=[{"took": t, "auto": False} for t in took], scrambler=None,
+                                 treasure={"claimed": False})
+        else:
+            st = fresh(last_dungeon={"branchings": n, "gold": 0, "gems": 0, "picked": took,
+                                     "items": [[cid, 0] for cid in LOOT_IDS[:n]]})
+        _holder, box = item_box(st, f"{screen}, {n} items")
+        if n == limit:
+            ok = box is None
+            print(f"  {'ok  ' if ok else 'FAIL'} {screen}: {n} items listed without a box")
+        else:
+            rows = box.widget().layout() if box else None
+            row_h = rows.itemAt(0).layout().sizeHint().height() if rows else 0
+            want = limit * row_h + rows.spacing() * (limit - 1) if rows else -1
+            ok = box is not None and box.height() == want and rows.count() == n
+            print(f"  {'ok  ' if ok else 'FAIL'} {screen}: {n} items scroll in a box {limit} rows "
+                  f"tall: {box.height() if box else None} vs {want}")
+        if not ok:
+            FAILS.append(f"{screen} item box at {n}")
+
 use(fresh(last_dungeon={"branchings": 1, "picked": [{"kind": "gold", "gold": 30}]}))
 texts = build("history, none", lambda l: ui_dungeon.build_dungeon_content(l, noop))[1]
 if any(t.startswith("Gem scrambler") for t in texts):

@@ -1,6 +1,7 @@
 """The dungeon window: where you are in a dungeon, what you have taken, and the auto-pick setting."""
 from __future__ import annotations
 
+import html
 from typing import Any, Callable
 
 from aqt.qt import (
@@ -17,6 +18,7 @@ from aqt.qt import (
     QPixmap,
     QPushButton,
     QRadioButton,
+    QScrollArea,
     QTimer,
     QVBoxLayout,
     QWidget,
@@ -74,6 +76,12 @@ _BONUS_HEADERS = {
 }
 # Tall enough for every row without a scrollbar (five, or six with Shards), short enough not to
 # dominate a small dialog.
+# Item rows the last dungeon's summary and the treasure room show before the rest scroll, sized so
+# the most a dungeon can pay still fits a 768px screen (tests/general/test_window_heights.py).
+_SUMMARY_ITEM_ROWS = 4
+_TREASURE_ITEM_ROWS = 6
+# Between the scrolled rows and the scrollbar.
+_SCROLL_GAP = 8
 _ORDER_LIST_ROW_PX = 24
 _ORDER_LIST_FRAME_PX = 10
 # The catch-up prompt's buttons are dead this long too, for the same reason as the path buttons
@@ -207,9 +215,10 @@ def _revealed(took: dict[str, Any], qualities: dict[str, int]) -> str:
 
 def _add_loot(
     layout: QVBoxLayout, gold: int, gems: int, items: list[tuple[str, int, str]], shards: int = 0,
+    visible: int | None = None,
 ) -> None:
     """"Total loot: 26g, 5 gems, 2 shards, unique item", plus each (item, quality, note) of `items`
-    on its own row beneath (named there, not twice)."""
+    on its own row beneath (named there, not twice). Past `visible` rows they scroll in a box."""
     items = [entry for entry in items if entry[0]]
     parts = []
     if gold:
@@ -221,10 +230,27 @@ def _add_loot(
     if items:
         parts.append("unique item" if len(items) == 1 else f"{len(items)} unique items")
     layout.addWidget(_muted("Total loot: " + (", ".join(parts) if parts else "nothing")))
-    for cid, quality, note in items:
-        c = shop_mod.get_collectible(cid)
-        if c:
+    rows = [(c, q, note) for cid, q, note in items if (c := shop_mod.get_collectible(cid))]
+    if visible is None or len(rows) <= visible:
+        for c, quality, note in rows:
             add_item_row(layout, c, quality, note)
+        return
+    # As the Items window's list: no frame, a vertical bar only, `visible` rows tall.
+    holder = QWidget()
+    inner = QVBoxLayout(holder)
+    inner.setContentsMargins(0, 0, _SCROLL_GAP, 0)
+    inner.setSpacing(layout.spacing())
+    for c, quality, note in rows:
+        add_item_row(inner, c, quality, note)
+    holder.ensurePolished()  # so the rows are measured in the fonts they're drawn in
+    shown = [inner.itemAt(i).layout().sizeHint().height() for i in range(visible)]
+    scroll = QScrollArea()
+    scroll.setWidgetResizable(True)
+    scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    scroll.setWidget(holder)
+    scroll.setFixedHeight(sum(shown) + inner.spacing() * (visible - 1))
+    layout.addWidget(scroll)
 
 
 def _add_block(layout: QVBoxLayout, header: str, rows: list[str], style: str = _DETAIL_MUTED) -> None:
@@ -268,10 +294,12 @@ def _add_bonus_lines(
 
 
 def _add_pathway_list(
-    layout: QVBoxLayout, taken: list, reveal: bool = False, qualities: dict[str, int] | None = None
+    layout: QVBoxLayout, taken: list, reveal: bool = False, qualities: dict[str, int] | None = None,
+    scrambler: dict[str, Any] | None = None,
 ) -> None:
     """The numbered record of choices, worded as the buttons were. `reveal` (treasure and
-    last-dungeon summary only) opens the two that kept a secret."""
+    last-dungeon summary only) opens the two that kept a secret. The gem scrambler's answer sits
+    between the pathways it came between, unnumbered."""
     if not taken:
         return
     rows = [
@@ -281,22 +309,16 @@ def _add_pathway_list(
         )
         for i, took in enumerate(taken, start=1)
     ]
+    if isinstance(scrambler, dict):
+        # A record kept before it noted its place goes last.
+        at = scrambler.get("after")
+        at = len(rows) if not isinstance(at, int) else max(0, min(at, len(rows)))
+        # An invisible number in front, so its text starts where the pathways' does in any font.
+        rows.insert(at, (
+            '&nbsp;&nbsp;<span style="color: transparent;">0.</span>&nbsp;'
+            f"Gem scrambler: {html.escape(dungeon_mod.scrambler_summary(scrambler))}"
+        ))
     _add_block(layout, "Pathways taken:", rows, _MUTED_STAT_STYLE)
-
-
-def _add_scrambler_line(layout: QVBoxLayout, record: dict[str, Any] | None) -> None:
-    """How the dungeon's gem scrambler was answered, under the pathways. Nothing without one."""
-    if not isinstance(record, dict):
-        return
-    if not record.get("scrambled"):
-        # One line, as there's nothing to list under it.
-        layout.addSpacing(_BLOCK_LEAD)
-        layout.addWidget(_muted("Gem scrambler ignored.", wrap=False))
-        return
-    # The notification adds its own full stop to the same summary.
-    _add_block(
-        layout, "Gem scrambler:", [f"  {dungeon_mod.scrambler_summary(record)}."], _MUTED_STAT_STYLE
-    )
 
 
 # --- Auto-pick ---------------------------------------------------------------------------------
@@ -516,8 +538,8 @@ def _auto_pick_button(
 def _add_pick_log(layout: QVBoxLayout, data: dict[str, Any]) -> None:
     """What has been taken so far, worded exactly as the clicked buttons, so a Unique pick reads
     "Unknown item" until the treasure."""
-    _add_pathway_list(layout, [e.get("took") for e in dungeon_mod.picks(data)])
-    _add_scrambler_line(layout, dungeon_mod.scrambler_result(data))
+    _add_pathway_list(layout, [e.get("took") for e in dungeon_mod.picks(data)],
+                      scrambler=dungeon_mod.scrambler_result(data))
 
 
 def _add_idle(layout: QVBoxLayout, data: dict[str, Any]) -> None:
@@ -565,10 +587,10 @@ def _add_idle(layout: QVBoxLayout, data: dict[str, Any]) -> None:
         layout, int(last.get("gold") or 0), int(last.get("gems") or 0),
         [(cid, q, "") for cid, q in items]
         + [(last.get("bonus_item"), int(last.get("bonus_quality") or 0), "bonus")],
-        int(last.get("shards") or 0),
+        int(last.get("shards") or 0), visible=_SUMMARY_ITEM_ROWS,
     )
-    _add_pathway_list(layout, last.get("picked") or [], reveal=True, qualities=dict(items))
-    _add_scrambler_line(layout, last.get("scrambler"))
+    _add_pathway_list(layout, last.get("picked") or [], reveal=True, qualities=dict(items),
+                      scrambler=last.get("scrambler"))
 
 
 def _add_venturing(layout: QVBoxLayout, data: dict[str, Any]) -> None:
@@ -712,13 +734,12 @@ def _add_treasure(layout: QVBoxLayout, data: dict[str, Any]) -> None:
         layout, totals["gold"], totals["gems"],
         [(cid, q, "") for cid, q in totals["items"]]
         + [(totals["bonus_item"], totals["bonus_quality"], "bonus")],
-        totals["shards"],
+        totals["shards"], visible=_TREASURE_ITEM_ROWS,
     )
     _add_pathway_list(
         layout, [e.get("took") for e in dungeon_mod.picks(data)], reveal=True,
-        qualities=dict(totals["items"]),
+        qualities=dict(totals["items"]), scrambler=dungeon_mod.scrambler_result(data),
     )
-    _add_scrambler_line(layout, dungeon_mod.scrambler_result(data))
 
 
 def show_catch_up_prompt(parent: QWidget | None, locked: bool) -> bool:
