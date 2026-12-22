@@ -1,5 +1,85 @@
 # Changelog
 
+## 2.7.0
+
+### Streak accumulator
+
+The streak accumulator was previously just adding stats on top of your already existing stats, so it quickly became really weak. The accumulator bonuses from now **multiply** your XP and gold gained, to keep the boost meaningful no matter how far you are into the game.
+
+The gold bonus was placed earlier among the milestones rewards, so these streak accumulator-related rewards were swapped around a bit.
+
+| Milestone | Before | Now |
+|---|---|---|
+| #9 Reach a new 12-day streak | Accumulator to +15% cap | Accumulator also boosts gold |
+| #12 Complete both daily quests 15 times | Accumulator to +20% cap | Accumulator to +15% cap |
+| #14 Prestige 4 times | Accumulator also boosts gold | Accumulator to +20% cap |
+
+Magnet upgrades are collected in the same order as the milestones unlock them, and each still costs the same number of magnets as before:
+
+| Magnets | Before | Now |
+|---|---|---|
+| 3 | charges 1.5% per day | charges 1.5% per day |
+| 5 | charges 2% per day | the charge also multiplies gold |
+| 10 | charges 2.5% per day | charges 2% per day |
+| 15 | the charge also counts as gold | charges 2.5% per day |
+
+If you already passed some of these, your save will automatically adjust to these changes.
+
+### Items
+
+Three mid-game items now give gold per level, which almost nothing between levels 35 and 60 did:
+
+| Item | Before | Now |
+|---|---|---|
+| Steel spaulders | +4% XP, +3g per level | +4% XP, +5g per level |
+| Epic hammer | +12% gold | +5g per level, +6% gold |
+| Trophy cup | +15% gold | +6g per level, +8% gold |
+
+### Options
+
+New option in **Options → Interface → Extra**: "Highlight the Dungeon button when it needs you". Turn it off to stop the Dungeon button from turning orange when a branching pathway, a gem scrambler or a treasure is waiting. It is on by default.
+
+### Prestige window
+
+The Prestige window was redesigned to be much shorter. Stat upgrades and Boosts & unlocks now sit side by side in bordered sections. Each upgrade lists its effect in small gray text under its name, like items do in the Items window. The points breakdown were compacted to 3 lines (previously these could be up to 7 lines).
+
+### Stats window
+
+The CollectQuest window got much shorter. The Stats section is now just a heading with a `▸` button, like Items, which opens a new **Stats** window. It lists your stat totals, the streak accumulator and your temporary buffs.
+
+### Dungeons
+
+The rarities of various branching pathways were modified. Until now there was almost always a choice between gold and gems, and introducing fewer choices, as well as boosting the chance for Unknown item pathway, should change that.
+
+Up until now it was 50:50 whether you get a choice from 2 or 3 branching pathways. Now 3 pathways will only appear 1/4 of the time. Note that Shards pathway has a separate 50% roll and can turn these 2-3 pathways into 3-4.
+
+| Pathway | Before | Now |
+|---|---|---|
+| Gold | 65% | 83% |
+| Gems | 65% | 39% |
+| Gold & gems | 57% | 35% |
+| Unmarked path | 46% | 47% |
+| Unknown item | 17% | 21% |
+
+Gold pathway now offers base 35–55 gold instead of 25–45, to make it a meaningful choice alongside gems and shards.
+
+A dungeon can now award more than one unique item. There is now no collision between Unmarked path and Unknown item paths. A dungeon still never awards the same item twice, in either tier.
+
+At most one bonus tier 1 item can be found in the treasure room, if at least one of the found items is tier 2. It's never one of the items found in that dungeon, and never higher in level than the highest tier 2 among them.
+
+Unlocking refinement now barely changes the chance of an Unmarked path holding an item (18.5% before it, 18.2% after). Until now it dropped to 15.6%:
+
+| Unmarked path holds, once refinement is unlocked | Before | Now |
+|---|---|---|
+| Nothing | 25% | 24.2% |
+| Gold | 15.6% | 15.2% |
+| Gems | 15.6% | 15.2% |
+| Gold & gems | 12.5% | 12.1% |
+| Shards | 15.6% | 15.2% |
+| Unknown item | 15.6% | 18.2% |
+
+If you already own all dungeon items for your level, an Unmarked path no longer just loses its item chance. That share turns into a **double reward**: gold, gems, gold & gems or shards, at twice the amount.
+
 ## 2.6.1
 
 ### Dungeon items
