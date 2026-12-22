@@ -85,7 +85,7 @@ MAGNET_STAGES: tuple[dict[str, Any], ...] = (
 
 # The bonus quest rolls it on completion. The shop draws its Magnet by weight instead
 # (shop.SLOT_WEIGHT_MAGNET).
-MAGNET_DROP_PERCENT = 10
+MAGNET_DROP_PERCENT = 20
 
 
 def magnet_stage_index(data: dict[str, Any]) -> int:

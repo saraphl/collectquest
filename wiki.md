@@ -487,7 +487,7 @@ charge rate, and milestone #9 opens one that widens the charge to gold. They're 
 **Magnets only turn up while an upgrade is in progress.** With nothing to collect for, they stop
 appearing — including in the gaps between filling one upgrade and the track unlocking the next.
 
-Completing the bonus quest has a 10% chance of awarding one, rolled separately from the buff, so a
+Completing the bonus quest has a 20% chance of awarding one, rolled separately from the buff, so a
 single completion can give both. This starts as soon as the first upgrade opens.
 
 The shop only stocks them once milestone #8 is done, for 50 gold. At most one magnet a day is sold.
