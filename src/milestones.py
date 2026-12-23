@@ -57,7 +57,7 @@ LADDER: tuple[dict[str, Any], ...] = (
      "grants": {"dungeon_extra_branchings": 1}},
     {"objective": OBJ_STREAK, "target": 16, "reward": "Buffs last 4 days",
      "grants": {"buff_days": 4}},
-    {"objective": OBJ_SUPERIOR, "target": 5, "reward": "Refining can skip to Superior (10%)",
+    {"objective": OBJ_SUPERIOR, "target": 10, "reward": "Refining can skip to Superior (10%)",
      "grants": {"lucky_refine_percent": 10}},
 )
 

@@ -54,26 +54,26 @@ def save(active, owned=CHEAP, shards=999):
 print("the milestone")
 entry = m.LADDER[M17 - 1]
 check("#17 is the last one", m.TRACK_LENGTH, M17)
-check("objective", m.objective_label(entry), "Refine 5 items to Superior")
+check("objective", m.objective_label(entry), "Refine 10 items to Superior")
 check("reward", entry["reward"], "Refining can skip to Superior (10%)")
 
 print("\na save that had finished the old track")
 d = save(M17)
-check("is on #17, not finished", (m.is_finished(d), m.active_progress(d)), (False, (0, 5)))
+check("is on #17, not finished", (m.is_finished(d), m.active_progress(d)), (False, (0, 10)))
 check("with no lucky refine yet", m.lucky_refine_percent(d), 0)
 
 print("\nwhat counts")
 shop.refine_item(d, CHEAP[0])
-check("a Fine step doesn't", (shop.item_quality(d, CHEAP[0]), m.active_progress(d)), (1, (0, 5)))
+check("a Fine step doesn't", (shop.item_quality(d, CHEAP[0]), m.active_progress(d)), (1, (0, 10)))
 shop.refine_item(d, CHEAP[0])
-check("the Superior step does", (shop.item_quality(d, CHEAP[0]), m.active_progress(d)), (2, (1, 5)))
-for cid in CHEAP[1:4]:
+check("the Superior step does", (shop.item_quality(d, CHEAP[0]), m.active_progress(d)), (2, (1, 10)))
+for cid in CHEAP[1:9]:
     shop.refine_item(d, cid)
     shop.refine_item(d, cid)
-check("four Superior items, still active", (m.active_progress(d), m.is_finished(d)), ((4, 5), False))
-shop.set_item_quality(d, CHEAP[4], shop.QUALITY_FINE)
-shop.refine_item(d, CHEAP[4])
-check("the fifth completes it, even bought Fine", m.is_finished(d), True)
+check("nine Superior items, still active", (m.active_progress(d), m.is_finished(d)), ((9, 10), False))
+shop.set_item_quality(d, CHEAP[9], shop.QUALITY_FINE)
+shop.refine_item(d, CHEAP[9])
+check("the tenth completes it, even bought Fine", m.is_finished(d), True)
 check("and is announced", [e["reward"] for e in m.take_pending_announcements(d)], [entry["reward"]])
 check("the reward is granted", m.lucky_refine_percent(d), 10)
 

@@ -413,7 +413,7 @@ The `CollectQuest` panel shows the one you're on. The `▸` button beside it ope
 | 14 | Prestige 4 times | Accumulator to +20% cap |
 | 15 | Loot 3 items from dungeons | Dungeons bigger by 1 branching |
 | 16 | Reach a new 16-day streak | Buffs last 4 days |
-| 17 | Refine 5 items to Superior | Refining can skip to Superior (10%) |
+| 17 | Refine 10 items to Superior | Refining can skip to Superior (10%) |
 
 **Quest reroll** puts a `⟳` button on each unfinished daily quest once #6 is done. It swaps that
 quest for a different kind, keeping the other one and its progress, and can be used once every
@@ -432,7 +432,7 @@ your level, crafting goes back to drawing from everything.
 
 **Loot 3 items from dungeons** counts every item a treasure pays, so a [bonus item](#treasure-room) counts too.
 
-**Refine 5 items to Superior** counts every [refinement](#refinement) that makes an item Superior, whatever the item's level. A Fine step doesn't count, and neither does a Superior item found in a dungeon.
+**Refine 10 items to Superior** counts every [refinement](#refinement) that makes an item Superior, whatever the item's level. A Fine step doesn't count, and neither does a Superior item found in a dungeon.
 
 Milestones aren't affected by prestiging. They're supposed to be long-term goals rather than repeating objectives within a single prestige run.
 
