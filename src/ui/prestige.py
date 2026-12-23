@@ -288,7 +288,9 @@ def _add_upgrade_rows(
         key = upgrade["key"]
         level = levels[key]
         total = f"{level * upgrade['step']}{upgrade['unit']}"
-        row = _effect_row(upgrade["title"], upgrade["effect"], note=f"Lvl {level} · {total}")
+        # Prefixed, so the next level's bonus isn't read as what is already owned.
+        effect = f"Per lvl: {upgrade['effect']}"
+        row = _effect_row(upgrade["title"], effect, note=f"Lvl {level} · {total}")
         cost = prestige_mod.upgrade_cost(level, key)
         btn = QPushButton(f"Buy ({cost} pt)")
         btn.setEnabled(available >= cost)
@@ -356,9 +358,9 @@ def _add_refinement_row(layout, data: dict, on_change: Callable[[], None]) -> li
         effect = "All item levels"
     elif not shop_mod.refinement_unlocked(data):
         # Names the whole feature until bought: the band alone undersells it.
-        effect = "Refine items and earn shards"
+        effect = "Next lvl: Refine items and earn shards"
     else:
-        effect = f"Refine items of levels {top + 1}–{top + step}"
+        effect = f"Next lvl: Refine items of levels {top + 1}–{top + step}"
     row = _effect_row("Refinement", effect, note=note)
     if maxed:
         control = QLabel("Maxed")
@@ -381,16 +383,26 @@ def _add_refinement_row(layout, data: dict, on_change: Callable[[], None]) -> li
     return [control]
 
 
+def _gem_trade_line(each: int, pending: int) -> QWidget:
+    """The trade's price and the points pending. Two labels, so a narrowed window cuts the price's
+    text short and not the count."""
+    line = QWidget()
+    row = QHBoxLayout(line)
+    row.setContentsMargins(0, 0, 0, 0)
+    row.addWidget(QLabel(f"{each} of each gem → +1 extra prestige point"))
+    if pending > 0:
+        row.addWidget(QLabel(f"  (+{pending} pending)"), 0, Qt.AlignmentFlag.AlignVCenter)
+    row.addStretch()
+    return line
+
+
 def _add_gem_trade_rows(layout, data: dict, on_change: Callable[[], None]) -> None:
     """The gem trade for an extra point, above the shop's own gem counts row."""
     each = prestige_mod.gem_trade_each(data)
     pending_gem_pts = int(data.get("pending_prestige_points_from_gems", 0) or 0)
-    gem_row = QHBoxLayout()
-    gem_row.addWidget(QLabel(f"{each} of each gem → +1 extra prestige point"))
-    if pending_gem_pts > 0:
-        gem_row.addWidget(QLabel(f"  (+{pending_gem_pts} pending)"), 0, Qt.AlignmentFlag.AlignVCenter)
-    gem_row.addStretch()
-    layout.addLayout(gem_row)
+    layout.addWidget(_gem_trade_line(each, pending_gem_pts))
+    # Room for two-digit counts from the start, so trading never widens the window.
+    layout.addStrut(_gem_trade_line(88, 88).sizeHint().width())
 
     # Just "Trade": the line above says how many, and the longer label set the window's width.
     trade_btn = QPushButton("Trade")

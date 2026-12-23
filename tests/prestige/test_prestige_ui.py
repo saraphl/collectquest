@@ -197,13 +197,13 @@ for pt in (10, 14):
           str(sorted({b.width() for b in buys})))
     texts = [l.text() for l in d.findChildren(QtWidgets.QLabel)]
     check("unbought Refinement names the feature, not the band",
-          "Refine items and earn shards" in texts and not any("levels 1–30" in t for t in texts))
+          "Next lvl: Refine items and earn shards" in texts and not any("levels 1–30" in t for t in texts))
     d.close()
     STATE.update(prestige_upgrades={"xp_percent": 9, "refinement": 1})
     ui_prestige.show_prestige_dialog(None, lambda: None)
     d = DIALOGS[-1]
     texts = [l.text() for l in d.findChildren(QtWidgets.QLabel)]
-    check("bought Refinement shows the next band", "Refine items of levels 31–60" in texts)
+    check("bought Refinement shows the next band", "Next lvl: Refine items of levels 31–60" in texts)
     d.close()
     STATE.update(prestige_upgrades={"refinement": 5})
     ui_prestige.show_prestige_dialog(None, lambda: None)
@@ -310,6 +310,8 @@ check("gem icons drawn smaller than the shop's", gem_heights == {constants._PRES
 texts = [l.text() for l in d.findChildren(QtWidgets.QLabel)]
 check("an upgrade's level is a gray note after its name",
       any(t.startswith("XP bonus <span") and "(Lvl&nbsp;0&nbsp;·&nbsp;0%)" in t for t in texts))
+check("an upgrade's effect is marked as what each level adds",
+      "Per lvl: +30% XP" in texts and "Per lvl: +100 gold from the start" in texts)
 # The CollectQuest window's padding: the dialog's own margins, then the shared inner padding.
 def margins(lay):
     m = lay.contentsMargins()
@@ -416,6 +418,36 @@ button(d, "Trade").click()
 settle()
 check("a shortened window stays short when a line is added", d.height() == short,
       f"{short} -> {d.height()}")
+d.close()
+
+print("\nSteady width")
+for pt in (10, 14):
+    f = QtGui.QFont(base_font)
+    f.setPointSize(pt)
+    app.setFont(f)
+    widths = {}
+    for pending in (0, 1, 9, 10):
+        STATE.clear()
+        STATE.update(ready_state(62))
+        STATE.update(pending_prestige_points_from_gems=pending)
+        ui_prestige.show_prestige_dialog(None, lambda: None)
+        d = DIALOGS[-1]
+        widths[pending] = d.width()
+        d.close()
+    check(f"pending gem points never widen the window at {pt}pt", len(set(widths.values())) == 1,
+          str(widths))
+
+STATE.clear()
+STATE.update(ready_state(62))
+STATE.update(pending_prestige_points_from_gems=2)
+ui_prestige.show_prestige_dialog(None, lambda: None)
+d = DIALOGS[-1]
+d.resize(d.width() * 2 // 3, d.height())
+settle()
+pending_lbl = next(l for l in d.findChildren(QtWidgets.QLabel) if "pending)" in l.text())
+check("a narrowed window still shows the pending gem points",
+      pending_lbl.width() >= pending_lbl.sizeHint().width(),
+      f"{pending_lbl.width()} of {pending_lbl.sizeHint().width()}")
 d.close()
 
 print("\nSmall screen")
