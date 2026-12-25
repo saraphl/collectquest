@@ -149,7 +149,8 @@ other offers fill the remaining slots.
 - **Trading for XP** opens for each currency once it has nothing left to buy, at any level. Once you
   own every item sold for gold, you can trade all your gold for XP at 3 XP per gold piece. Once you
   own every item crafting can make, you can trade all your gems for XP at 90 XP each. Gems stay on
-  sale either way.
+  sale either way. XP from either trade will reduce the gold on the following level up by the same share, for example if 80% of a level's XP came from
+  trading, the gold on level up will only be 20%. Level-up gems aren't affected.
 
 ## Stats
 
@@ -169,7 +170,7 @@ slots — owning an item is the same as using it, and everything you own counts 
 | **Chance&nbsp;to&nbsp;find&nbsp;a&nbsp;dungeon** | Raises the chance an answered card uncovers a [dungeon](#dungeons) entrance. |
 | **Faster&nbsp;dungeon&nbsp;exploration** | On average, each stage inside a dungeon takes less reviews to move on from. |
 
-Stats can be fractions once [item quality](#item-quality) multiplies them, e.g. +1.25% XP.
+Stats can be fractions once [item quality](#item-quality) or [Item mastery](#item-mastery) multiplies them, e.g. +1.25% XP.
 
 The **Stats** window, opened with the `▸` beside the Stats heading in the CollectQuest window, shows each stat's total from everything that raises it: your items, [prestige](#prestige) stat upgrades, and the [dungeon](#dungeons) bonus that builds up from the 100th answer with nothing found, while it's active. XP and gold also include the [streak accumulator](#streak-accumulator), multiplied on top. [Temporary buffs](#temporary-buffs) aren't counted — they're listed in their own section of the same window.
 
@@ -680,13 +681,26 @@ The points buy upgrades in two sections of the prestige window.
 |---|---|---|
 | Starting gold | Per level | +100 gold at the start of each run |
 | Refinement | 3, 4, 5, 6, then 7 points | [Refining](#refinement) items up to level 30, then 60, 90, 120 and 150 |
+| Item mastery | 3 points, then 1 more per level | [+5% to every item stat](#item-mastery) per level |
 | Bronze key | 5 points, once | A Bronze key, so you can restock the shop from level 1 |
 | Silver key | 10 points, once, after Bronze key | A Silver key, so the shop restocks every 2 hours from level 1 |
 
 Leveled upgrades get progressively more expensive: the first level costs 1 point, the second 2, the
-third 3, and so on; Refinement starts at 3 instead. Spreading points across several upgrades is much cheaper than pushing one to
+third 3, and so on; Refinement and Item mastery start at 3 instead. Spreading points across several upgrades is much cheaper than pushing one to
 the top. The keys are bought once and kept for good, and bought mid-run, the key is yours at once.
+
+Some of these are hidden at first. A key shows up once you've owned that key at least once, in any run, and
+the Silver key also requires the Bronze key's prestige unlock. [Item mastery](#item-mastery) shows up with enough stat upgrades.
 
 Because each extra point costs another 10 levels, and levels keep getting more expensive,
 prestiging soon after level 50 earns points faster than grinding far past it. The reason to
 wait is the collection, which you have to rebuild from nothing each time.
+
+### Item mastery
+
+Each level raises every stat of every item you own by 5%, on top of its [quality](#item-quality). The raised numbers are shown everywhere, shop offers included.
+Prestige points awarded by items aren't affected.
+
+It unlocks by buying **stat upgrades**. Level 1 requires 14 stat upgrade levels and each subsequent level 7 more. It doesn't matter which stat upgrades you pick for this, to allow some freedom in progression.
+
+The row appears in the prestige window once you have 7 stat upgrade levels.

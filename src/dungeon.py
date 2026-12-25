@@ -230,7 +230,9 @@ def discover_bonus_percent(data: dict[str, Any]) -> float:
     from . import prestige
 
     return (
-        shop.dungeon_discover_percent(data.get("owned_collectibles", []), shop.quality_map(data))
+        shop.dungeon_discover_percent(
+            data.get("owned_collectibles", []), shop.quality_map(data), shop.item_stat_boost(data)
+        )
         + prestige.prestige_dungeon_discover_percent(data)
     )
 
@@ -240,7 +242,9 @@ def explore_bonus_percent(data: dict[str, Any]) -> float:
     from . import prestige
 
     return (
-        shop.dungeon_explore_percent(data.get("owned_collectibles", []), shop.quality_map(data))
+        shop.dungeon_explore_percent(
+            data.get("owned_collectibles", []), shop.quality_map(data), shop.item_stat_boost(data)
+        )
         + prestige.prestige_dungeon_explore_percent(data)
     )
 

@@ -265,7 +265,9 @@ def reward_bonus_percent(data: dict[str, Any]) -> float:
 
     owned = data.get("owned_collectibles") or []
     return (
-        shop.streak_reward_bonus_percent(owned, shop.quality_map(data))
+        shop.streak_reward_bonus_percent(
+            owned, shop.quality_map(data), shop.item_stat_boost(data)
+        )
         + prestige.prestige_streak_bonus_percent(data)
     )
 

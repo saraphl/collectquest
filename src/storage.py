@@ -234,6 +234,9 @@ def _default_state() -> dict[str, Any]:
         "quest_due_baseline": {},
         "reviews_today": 0,  # cards reviewed today; shop unlocks after N
         "money": 0,  # gold from level-up + quests; spent in shop
+        # XP of the current level bought in the shop's trades, which its level-up gold shrinks by; see
+        # review_rewards.grant_level_up. Lost on prestige with the level.
+        "bought_xp": 0,
         "gems": default_gems(),  # blue, green, pink, purple, yellow
         "owned_collectibles": [],  # collectible ids (bought or gem-crafted)
         "item_quality": {},  # owned item id -> 1 (Fine) or 2 (Superior); Normal is absent
@@ -301,6 +304,7 @@ def _default_state() -> dict[str, Any]:
         "prestige_points_spent": 0,  # total points spent on prestige upgrades and unlocks
         "prestige_upgrades": {},  # levels bought, by key (prestige.UPGRADES); missing = level 0
         "prestige_unlocks": [],  # one-time unlocks bought, by key (prestige.UNLOCKS)
+        "keys_ever_owned": [],  # shop keys held in earlier runs, by item id; see prestige.unlock_visible
         # Milestone track: which milestone is active, since when, and its counter. Survives a
         # prestige (see prestige.perform_prestige), which is why it is not reset with the rest of the run.
         "milestones": default_milestones(),
@@ -346,6 +350,10 @@ def _migrate(data: dict[str, Any]) -> dict[str, Any]:
     # floor. Only a fresh profile gets today stamped.
     if "streak_floor_epoch" not in data:
         data["streak_floor_epoch"] = 0
+    # The key unlocks were always listed before this record, so an older save keeps seeing them.
+    if "keys_ever_owned" not in data:
+        from .shop import KEY_BRONZE_ID, KEY_SILVER_ID
+        data["keys_ever_owned"] = [KEY_BRONZE_ID, KEY_SILVER_ID]
     data.pop("streak_scan", None)  # cache of the old 400-day streak scan, no longer kept
     data.pop("longest_streak_days", None)  # only ever shown in Options, no longer tracked
     data.pop("unlocked", None)  # level-based icon list inherited from upstream, never read

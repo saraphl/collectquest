@@ -34,6 +34,7 @@ from .assets import last_house_level
 from .constants import (
     _DIALOG_BUTTON_MIN_WIDTH,
     _DIALOG_CONTENT_MARGINS,
+    _MUTED_STAT_STYLE,
     _PRESTIGE_GEM_ICON_PX,
     _PRESTIGE_DIALOG_MIN_WIDTH,
     _PRESTIGE_DIALOG_WIDTH,
@@ -42,6 +43,8 @@ from .hover_tip import set_hover_tip
 
 # The scene's full size, as the unlock and game-finished prompts show it.
 _SCENE_SIZE = (260, 180)
+# Extra space between the last unlock's row and the hint that more are hidden.
+_UNLOCK_HINT_GAP = 12
 # How tall the fade over cut-off contents is.
 _FADE_PX = 28
 # Inside a section's border: left, top, right, bottom.
@@ -233,7 +236,6 @@ def _effect_row(title: str, effect: str, muted: bool = False, note: str = "") ->
     """A row up to its Buy column: the title, `note` after it small and gray, and the effect under
     it, as the Items window lists an item. muted greys the title too."""
     from html import escape
-    from .constants import _MUTED_STAT_STYLE
 
     row = QHBoxLayout()
     col = QVBoxLayout()
@@ -302,8 +304,8 @@ def _add_upgrade_rows(
 
 
 def _add_unlock_rows(layout, data: dict, on_change: Callable[[], None]) -> list[QWidget]:
-    """One-time unlocks at a flat cost; a bought one reads Unlocked and one still needing another
-    reads Locked. Returns the Buy buttons and status labels."""
+    """One-time unlocks at a flat cost, those not hidden yet; a bought one reads Owned. Returns the
+    Buy buttons and status labels."""
     available = prestige_mod.available_prestige_points(data)
     bought = prestige_mod.owned_unlocks(data)
 
@@ -313,28 +315,19 @@ def _add_unlock_rows(layout, data: dict, on_change: Callable[[], None]) -> list[
             return
         on_change()
 
-    titles = {u["key"]: u["title"] for u in prestige_mod.UNLOCKS}
     # A button's height, so the lines below don't jump up when a button turns into a label.
-    button_height = QPushButton("Unlocked").sizeHint().height()
-
-    def status_label(text: str) -> QLabel:
-        lbl = QLabel(text)
-        lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl.setFixedHeight(button_height)
-        return lbl
+    button_height = QPushButton("Owned").sizeHint().height()
 
     controls = []
     for unlock in prestige_mod.UNLOCKS:
+        if not prestige_mod.unlock_visible(data, unlock):
+            continue
         key = unlock["key"]
-        locked = key not in bought and not prestige_mod.unlock_available(data, unlock)
-        # A locked row is greyed whole, as a disabled Buy button would be.
-        row = _effect_row(unlock["title"], unlock["effect"], muted=locked)
+        row = _effect_row(unlock["title"], unlock["effect"])
         if key in bought:
-            control = status_label("Unlocked")
-        elif locked:
-            control = status_label("Locked")
-            control.setStyleSheet("color: #888;")
-            set_hover_tip(control, f"Buy the {titles[unlock['requires']]} first.")
+            control = QLabel("Owned")
+            control.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            control.setFixedHeight(button_height)
         else:
             control = QPushButton(f"Buy ({unlock['cost']} pt)")
             control.setEnabled(available >= unlock["cost"])
@@ -366,6 +359,45 @@ def _add_refinement_row(layout, data: dict, on_change: Callable[[], None]) -> li
         control = QLabel("Maxed")
         control.setAlignment(Qt.AlignmentFlag.AlignCenter)
         control.setFixedHeight(QPushButton("Maxed").sizeHint().height())
+    else:
+        cost = prestige_mod.upgrade_cost(level, key)
+        control = QPushButton(f"Buy ({cost} pt)")
+        control.setEnabled(prestige_mod.available_prestige_points(data) >= cost)
+
+        def on_buy() -> None:
+            if not prestige_mod.buy_upgrade(data, key):
+                tooltip("Not enough prestige points.")
+                return
+            on_change()
+
+        control.clicked.connect(on_buy)
+    row.addWidget(control)
+    layout.addLayout(row)
+    return [control]
+
+
+def _add_item_mastery_row(layout, data: dict, on_change: Callable[[], None]) -> list[QWidget]:
+    """Item mastery, below Refinement, once enough stat levels are bought to show it. Returns its
+    Buy button or Locked label, or nothing while hidden."""
+    key = "item_mastery"
+    upgrade = next(u for u in prestige_mod.UPGRADES if u["key"] == key)
+    if not prestige_mod.upgrade_visible(data, upgrade):
+        return []
+    level = prestige_mod.upgrade_levels(data)[key]
+    note = f"Lvl {level}" + (f" · {prestige_mod.item_mastery_percent(data)}%" if level else "")
+    needed = prestige_mod.item_mastery_levels_needed(data)
+    # A locked row is greyed whole, as a disabled Buy button would be, but only before the first
+    # level: after it the row still says what is already owned.
+    row = _effect_row(
+        upgrade["title"], f"Per lvl: {upgrade['effect']}", muted=needed > 0 and not level, note=note
+    )
+    if needed:
+        control = QLabel("Locked")
+        control.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        control.setFixedHeight(QPushButton("Locked").sizeHint().height())
+        control.setStyleSheet("color: #888;")
+        plural = "s" if needed != 1 else ""
+        set_hover_tip(control, f"Unlocks after {needed} stat upgrade level{plural}.")
     else:
         cost = prestige_mod.upgrade_cost(level, key)
         control = QPushButton(f"Buy ({cost} pt)")
@@ -618,13 +650,22 @@ def show_prestige_dialog(
         if d.isVisible():
             QTimer.singleShot(0, lambda: fit(fitted, showed_all))
 
+    def refresh_outside() -> None:
+        """The caller's refresh, then a docked shop, whose items and stock follow prestige."""
+        # Deferred: docks imports the panels, which import this module.
+        from aqt import mw
+        from .docks import refresh_shop_panel
+
+        on_refresh()
+        refresh_shop_panel(mw)
+
     def save_and_rebuild() -> None:
         storage.save(data)
-        on_refresh()
+        refresh_outside()
         rebuild()
 
     def on_prestiged() -> None:
-        on_refresh()
+        refresh_outside()
         # Stays open: the points just granted are almost always spent right away.
         rebuild()
         d.installEventFilter(RefitOnActivate(d, lambda: fit(fits())))
@@ -642,7 +683,15 @@ def show_prestige_dialog(
         boosts_frame, boosts = _section_box("ui/boost.png", "Boosts & unlocks")
         buy_controls += _add_upgrade_rows(boosts, data, save_and_rebuild, starting=True)
         buy_controls += _add_refinement_row(boosts, data, save_and_rebuild)
+        buy_controls += _add_item_mastery_row(boosts, data, save_and_rebuild)
         buy_controls += _add_unlock_rows(boosts, data, save_and_rebuild)
+        if prestige_mod.more_to_unlock(data):
+            hint = QLabel("Progress further into the game to show more unlocks.")
+            hint.setStyleSheet(_MUTED_STAT_STYLE)
+            hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            # Set apart, or it reads as part of the last row's effect.
+            boosts.addSpacing(_UNLOCK_HINT_GAP)
+            boosts.addWidget(hint)
         boosts.addStretch()
         # One width, so a two-digit cost doesn't push its effect text out of line with the others.
         equalize_button_widths(*buy_controls)

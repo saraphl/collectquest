@@ -550,21 +550,32 @@ def display_name(c: dict[str, Any], quality: int = QUALITY_NORMAL) -> str:
     return f"{QUALITY_NAMES[quality]} {name}" if quality in QUALITY_NAMES else name
 
 
-def effect_value(c: dict[str, Any], key: str, quality: int = QUALITY_NORMAL) -> float:
+def item_stat_boost(data: dict[str, Any]) -> float:
+    """What Item mastery (prestige) multiplies every item stat by, on top of quality; 1 without it."""
+    from . import prestige
+
+    return 1 + prestige.item_mastery_percent(data) / 100
+
+
+def effect_value(
+    c: dict[str, Any], key: str, quality: int = QUALITY_NORMAL, boost: float = 1.0
+) -> float:
+    """One stat of an item at a quality, raised by `boost` (item_stat_boost). Prestige points only
+    follow quality."""
     base = (c.get("effect") or {}).get(key, 0)
     if key in POINT_EFFECTS:
         return base + quality if base else base
-    return base * QUALITY_MULTIPLIERS.get(quality, 1.0)
+    return base * QUALITY_MULTIPLIERS.get(quality, 1.0) * boost
 
 
-def effect_text(c: dict[str, Any], quality: int = QUALITY_NORMAL) -> str:
-    """The item's effect line at a quality: the hand-written one, its numbers scaled."""
+def effect_text(c: dict[str, Any], quality: int = QUALITY_NORMAL, boost: float = 1.0) -> str:
+    """The item's effect line at a quality and boost: the hand-written one, its numbers scaled."""
     text = (c.get("effect_description") or "").strip()
-    if quality == QUALITY_NORMAL:
+    if quality == QUALITY_NORMAL and boost == 1:
         return text
     for key, value in (c.get("effect") or {}).items():
         if key in EFFECT_PHRASES:
-            text = text.replace(phrase(key, value), phrase(key, effect_value(c, key, quality)), 1)
+            text = text.replace(phrase(key, value), phrase(key, effect_value(c, key, quality, boost)), 1)
     return text
 
 
@@ -1060,61 +1071,82 @@ def refresh_shop(data: dict[str, Any], level: int) -> bool:
     return True
 
 
-def _sum_effect(owned_ids: list[str], key: str, quality: dict[str, int] | None = None) -> float:
-    """Sum a numeric effect across owned collectibles, each at its quality (quality_map)."""
+def _sum_effect(
+    owned_ids: list[str], key: str, quality: dict[str, int] | None = None, boost: float = 1.0
+) -> float:
+    """Sum a numeric effect across owned collectibles, each at its quality (quality_map) and raised
+    by `boost` (item_stat_boost)."""
     total = 0.0
     quality = quality or {}
     for cid in owned_ids:
         c = get_collectible(cid)
         if c and c.get("effect"):
-            total += effect_value(c, key, int(quality.get(cid, 0) or 0))
+            total += effect_value(c, key, int(quality.get(cid, 0) or 0), boost)
     return total
 
 
-def xp_bonus_percent(owned_ids: list[str], quality: dict[str, int] | None = None) -> float:
+def xp_bonus_percent(
+    owned_ids: list[str], quality: dict[str, int] | None = None, boost: float = 1.0
+) -> float:
     """Total XP bonus from owned collectibles (e.g. 3 for +3%)."""
-    return _sum_effect(owned_ids, "xp_bonus_percent", quality)
+    return _sum_effect(owned_ids, "xp_bonus_percent", quality, boost)
 
 
-def gold_bonus_percent(owned_ids: list[str], quality: dict[str, int] | None = None) -> float:
+def gold_bonus_percent(
+    owned_ids: list[str], quality: dict[str, int] | None = None, boost: float = 1.0
+) -> float:
     """Total gold bonus from owned collectibles (e.g. 2 for +2%)."""
-    return _sum_effect(owned_ids, "gold_bonus_percent", quality)
+    return _sum_effect(owned_ids, "gold_bonus_percent", quality, boost)
 
 
-def gold_flat(owned_ids: list[str], quality: dict[str, int] | None = None) -> float:
+def gold_flat(
+    owned_ids: list[str], quality: dict[str, int] | None = None, boost: float = 1.0
+) -> float:
     """Total gold per level from owned collectibles, added to every level-up's gold and to nothing
     else. A fraction with quality; the carry pays it out."""
-    return _sum_effect(owned_ids, "gold_flat", quality)
+    return _sum_effect(owned_ids, "gold_flat", quality, boost)
 
 
-def xp_flat(owned_ids: list[str], quality: dict[str, int] | None = None) -> float:
+def xp_flat(
+    owned_ids: list[str], quality: dict[str, int] | None = None, boost: float = 1.0
+) -> float:
     """Total flat XP bonus from owned collectibles (added to review XP, except Again/Hard-in-hard-mode)."""
-    return _sum_effect(owned_ids, "xp_flat", quality)
+    return _sum_effect(owned_ids, "xp_flat", quality, boost)
 
 
-def streak_reward_bonus_percent(owned_ids: list[str], quality: dict[str, int] | None = None) -> float:
+def streak_reward_bonus_percent(
+    owned_ids: list[str], quality: dict[str, int] | None = None, boost: float = 1.0
+) -> float:
     """Total 7-day streak reward bonus % from owned collectibles (see streak.grant_streak_reward)."""
-    return _sum_effect(owned_ids, "streak_reward_bonus_percent", quality)
+    return _sum_effect(owned_ids, "streak_reward_bonus_percent", quality, boost)
 
 
-def luck_gem_chance_percent(owned_ids: list[str], quality: dict[str, int] | None = None) -> float:
+def luck_gem_chance_percent(
+    owned_ids: list[str], quality: dict[str, int] | None = None, boost: float = 1.0
+) -> float:
     """Total luck chance (e.g. 5 = 5% chance +1 extra gem on quest/level-up)."""
-    return _sum_effect(owned_ids, "luck_gem_chance_percent", quality)
+    return _sum_effect(owned_ids, "luck_gem_chance_percent", quality, boost)
 
 
-def dungeon_discover_percent(owned_ids: list[str], quality: dict[str, int] | None = None) -> float:
+def dungeon_discover_percent(
+    owned_ids: list[str], quality: dict[str, int] | None = None, boost: float = 1.0
+) -> float:
     """Total bonus to the dungeon entrance chance, as a percent (e.g. 15 for +15%)."""
-    return _sum_effect(owned_ids, "dungeon_discover_percent", quality)
+    return _sum_effect(owned_ids, "dungeon_discover_percent", quality, boost)
 
 
-def dungeon_explore_percent(owned_ids: list[str], quality: dict[str, int] | None = None) -> float:
+def dungeon_explore_percent(
+    owned_ids: list[str], quality: dict[str, int] | None = None, boost: float = 1.0
+) -> float:
     """Total bonus to the branching-pathway chance: "faster dungeon exploration"."""
-    return _sum_effect(owned_ids, "dungeon_explore_percent", quality)
+    return _sum_effect(owned_ids, "dungeon_explore_percent", quality, boost)
 
 
-def luck_shard_chance_percent(owned_ids: list[str], quality: dict[str, int] | None = None) -> float:
+def luck_shard_chance_percent(
+    owned_ids: list[str], quality: dict[str, int] | None = None, boost: float = 1.0
+) -> float:
     """Total shard luck, which multiplies every Shard chance as gem luck does gem chances."""
-    return _sum_effect(owned_ids, "luck_shard_chance_percent", quality)
+    return _sum_effect(owned_ids, "luck_shard_chance_percent", quality, boost)
 
 
 def prestige_bonus_points(owned_ids: list[str], quality: dict[str, int] | None = None) -> int:
@@ -1156,19 +1188,20 @@ TRADE_GOLD_TO_XP_RATE = 3   # 1 gold -> 3 XP
 TRADE_GEM_TO_XP_RATE = GEM_COST_RANDOM * TRADE_GOLD_TO_XP_RATE  # 1 gem -> 90 XP
 
 
-def _pay_level_up(data: dict[str, Any]) -> None:
-    """Update the stored level for XP a trade just paid, and grant its level-ups. Imported inside,
-    since review_rewards imports this module."""
+def _pay_level_up(data: dict[str, Any], bought: int) -> None:
+    """Update the stored level for the XP a trade just added (`bought`), and grant its level-ups.
+    Imported inside, since review_rewards imports this module."""
     from . import review_rewards
 
     review_rewards.grant_level_up(
-        data, data.get("level", 1), data.get("owned_collectibles", [])
+        data, data.get("level", 1), data.get("owned_collectibles", []), bought
     )
 
 
 def trade_gold_for_xp(data: dict[str, Any]) -> int:
     """Convert all gold to XP at 1g = 3 XP; the shop offers it once every gold item is owned.
-    Returns XP added. Levels crossed pay normally, so gold may come back."""
+    Returns XP added. A level crossed pays gold only for the share of its XP that wasn't bought here,
+    so a trade can't pay for the next one."""
     money = data.get("money", 0)
     if money <= 0:
         return 0
@@ -1177,13 +1210,14 @@ def trade_gold_for_xp(data: dict[str, Any]) -> int:
     data["total_xp"] = data.get("total_xp", 0) + xp_added
     # After the gold is spent, so a level-up's own gold lands in an emptied purse rather than being
     # zeroed by the trade that earned it.
-    _pay_level_up(data)
+    _pay_level_up(data, bought=xp_added)
     return xp_added
 
 
 def trade_gems_for_xp(data: dict[str, Any]) -> int:
     """Convert all gems to XP at TRADE_GEM_TO_XP_RATE; the shop offers it once every craftable item
-    is owned. Returns XP added. Levels crossed pay normally, returning some gold and gems."""
+    is owned. Returns XP added, which earns no level-up gold, as in trade_gold_for_xp: the shop sells
+    gems for gold. Level-up gems are paid in full."""
     gems = data.get("gems", default_gems())
     total_gems = sum(gems.values())
     if total_gems <= 0:
@@ -1192,7 +1226,7 @@ def trade_gems_for_xp(data: dict[str, Any]) -> int:
     data["gems"] = default_gems()  # reset all gems to 0
     data["total_xp"] = data.get("total_xp", 0) + xp_added
     # After the reset, for the same reason trade_gold_for_xp pays after emptying the purse.
-    _pay_level_up(data)
+    _pay_level_up(data, bought=xp_added)
     return xp_added
 
 

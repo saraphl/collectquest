@@ -44,7 +44,7 @@ def review_xp_exact(
 
     # Applies to every answer, Again included, so the ratios really are a share of what the same
     # card pays on Good.
-    flat_bonus = shop.xp_flat(owned, shop.quality_map(data))
+    flat_bonus = shop.xp_flat(owned, shop.quality_map(data), shop.item_stat_boost(data))
 
     base = base_good_xp + flat_bonus
     if base <= 0:
@@ -85,7 +85,8 @@ def total_xp_bonus_percent(data: dict, owned_collectibles: list) -> float:
     by review XP, quest XP and the streak reward, so a new bonus cannot skip one."""
     owned = owned_collectibles or []
     return _compound(
-        shop.xp_bonus_percent(owned, shop.quality_map(data)) + prestige.prestige_xp_bonus_percent(data),
+        shop.xp_bonus_percent(owned, shop.quality_map(data), shop.item_stat_boost(data))
+        + prestige.prestige_xp_bonus_percent(data),
         milestones.accumulator_percent(data),
     )
 
@@ -95,7 +96,8 @@ def total_gold_bonus_percent(data: dict, owned_collectibles: list) -> float:
     stage is collected."""
     owned = owned_collectibles or []
     return _compound(
-        shop.gold_bonus_percent(owned, shop.quality_map(data)) + prestige.prestige_gold_bonus_percent(data),
+        shop.gold_bonus_percent(owned, shop.quality_map(data), shop.item_stat_boost(data))
+        + prestige.prestige_gold_bonus_percent(data),
         milestones.accumulator_gold_percent(data),
     )
 
@@ -160,7 +162,9 @@ def _apply_gold_bonus(data: dict, base_gold: float, owned_collectibles: list) ->
 
 def gem_luck_percent(data: dict, owned_collectibles: list) -> float:
     """Gem luck from the collection and prestige, summed."""
-    pct = shop.luck_gem_chance_percent(owned_collectibles or [], shop.quality_map(data))
+    pct = shop.luck_gem_chance_percent(
+        owned_collectibles or [], shop.quality_map(data), shop.item_stat_boost(data)
+    )
     return pct + prestige.prestige_quest_reward_bonus_percent(data)
 
 
@@ -172,7 +176,9 @@ def gem_luck_multiplier(data: dict, owned_collectibles: list) -> float:
 
 def shard_luck_percent(data: dict, owned_collectibles: list) -> float:
     """Shard luck from the collection and prestige, summed."""
-    pct = shop.luck_shard_chance_percent(owned_collectibles or [], shop.quality_map(data))
+    pct = shop.luck_shard_chance_percent(
+        owned_collectibles or [], shop.quality_map(data), shop.item_stat_boost(data)
+    )
     return pct + prestige.prestige_shard_luck_percent(data)
 
 
@@ -412,24 +418,63 @@ def award_cleared_bonus_out_of_band(
     return earned
 
 
+def _bought_xp(data: dict) -> int:
+    """XP of the current level bought in the shop's trades, never more than the level holds so far."""
+    progress = xp.xp_progress_in_level(int(data.get("total_xp", 0) or 0))[1]
+    return max(0, min(int(data.get("bought_xp", 0) or 0), progress))
+
+
+def _take_bought_shares(data: dict, old_level: int, new_level: int, bought: int) -> list[float]:
+    """The share of each level crossed that was bought in a trade, `bought` being the latest XP added.
+    Leaves data["bought_xp"] at what the level just reached holds."""
+    total = int(data.get("total_xp", 0) or 0)
+    earlier = max(0, int(data.get("bought_xp", 0) or 0))
+    shares = []
+    for level in range(old_level, new_level):
+        end = xp.xp_required_for_level(level + 1)
+        size = xp.xp_for_this_level(level)
+        shares.append(min(1.0, (earlier + min(size, max(0, end - (total - bought)))) / size))
+        earlier = 0
+    data["bought_xp"] = earlier + min(bought, total - xp.xp_required_for_level(new_level))
+    return shares
+
+
+def undo_bought_xp(data: dict, level_before: int, leveled_from: list[int] | None) -> None:
+    """Set the current level's bought XP once an undone review's XP and level are reverted.
+    `leveled_from` is the level that review finished and the bought XP it held, if it finished one."""
+    bought = data.get("bought_xp", 0)
+    if data["level"] < level_before:
+        if leveled_from and leveled_from[0] == data["level"]:
+            bought += leveled_from[1]
+        elif bought:
+            # A trade finished this level and its gold was kept, so it mustn't pay again.
+            bought = data["total_xp"]
+    data["bought_xp"] = bought
+    data["bought_xp"] = _bought_xp(data)  # no more than the level holds
+
+
 def grant_level_up(
-    data: dict, old_level: int, owned_collectibles: list
+    data: dict, old_level: int, owned_collectibles: list, bought: int = 0
 ) -> tuple[int, int, bool]:
     """Bring data["level"] up to date with total_xp and pay for every level crossed since old_level.
     Returns (gold, gems, whether a level was gained). Paid per level, so the fifth-level gem lands
-    on multi-level trades."""
+    on multi-level trades. `bought` is XP a shop trade just added, which earns no level-up gold."""
     owned = owned_collectibles or []
     new_level = xp.level_from_total_xp(data.get("total_xp", 0))
     data["level"] = new_level
 
     levels = range(old_level + 1, new_level + 1)
+    bought_shares = _take_bought_shares(data, old_level, new_level, bought)
 
     # Base + flat bonus from items, then the percentage. Re-paid on a repeat call, because undo
     # reverted it.
     gold_paid = 0
-    per_level = GOLD_PER_LEVEL_UP + shop.gold_flat(owned, shop.quality_map(data))
-    for _level in levels:
-        gold = _apply_gold_bonus(data, per_level, owned)
+    per_level = GOLD_PER_LEVEL_UP + shop.gold_flat(
+        owned, shop.quality_map(data), shop.item_stat_boost(data)
+    )
+    for share in bought_shares:
+        # Without this, gold traded for XP could come back in full and pay for the next trade.
+        gold = _apply_gold_bonus(data, per_level * (1 - share), owned)
         data["money"] = data.get("money", 0) + gold
         gold_paid += gold
 
@@ -600,6 +645,7 @@ def apply_one_review(
     undo_gold = 0
 
     old_level = data.get("level", 1)
+    bought_xp_before = _bought_xp(data)
     # Streak rewards are granted centrally in the UI refresh flow (streak.maybe_grant_streak_reward),
     # not here; on_review's middle return value is always None.
     completed_quests, _, quest_progress_revert = quests.on_review(
@@ -681,6 +727,7 @@ def apply_one_review(
         "xp_fraction_before": xp_fraction_before,
         "gold_delta": undo_gold,
         "gold_fraction_before": gold_fraction_before,
+        "leveled_from": [old_level, bought_xp_before] if leveled_up else None,
         # Undoing the answer that emptied the queue un-empties it, so the day's bonus is released to
         # be earned again. The gem roll is kept, so a redo cannot reroll it.
         "cleared_bonus_awarded": cleared_bonus_awarded,

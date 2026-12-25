@@ -16,7 +16,7 @@ from aqt.qt import (
 )
 from aqt.utils import tooltip
 from .. import milestones, shop as shop_mod, storage, streak as streak_mod, xp
-from .assets import _WrappedLabel, _icon_pixmap, _label_with_pixmap, _pixmap, add_section_heading, drawn_button, exec_dialog, finish_drawn_button, item_row_widgets, clear_layout, equalize_button_widths, gem_counts_row_widget, load_save, refit_dialog, RefitOnActivate
+from .assets import _WrappedLabel, _icon_pixmap, _label_with_pixmap, _pixmap, add_section_heading, drawn_button, exec_dialog, finish_drawn_button, item_row_widgets, clear_layout, equalize_button_widths, gem_counts_row_widget, item_boost_label, load_save, refit_dialog, RefitOnActivate
 from .constants import _DIALOG_BUTTON_MIN_WIDTH, _HEADER_ICON_GAP, _POPUP_MAX_WIDTH, _POPUP_SHOP_DIALOG_OPEN_WIDTH, _POPUP_SHOP_DIALOG_WIDTH, _SHOP_SECTION_GAP
 from .hover_tip import set_hover_tip
 
@@ -138,6 +138,13 @@ def build_shop_content_widget(
             refresh_btn.clicked.connect(on_click)
             return refresh_btn
         return None
+
+    def _add_trade_note(layout: QVBoxLayout) -> None:
+        """What explains a smaller level-up after a trade; see review_rewards.grant_level_up."""
+        note = _WrappedLabel("XP from trading doesn't earn level-up gold.")
+        note.setWordWrap(True)
+        note.setStyleSheet("font-size: 10px; color: #666;")
+        layout.addWidget(note)
 
     def _trade_message(what: str, xp_added: int, before_level: int, data: dict) -> str:
         """One line for the whole trade: the XP, and the level reached if any (explaining the
@@ -316,6 +323,10 @@ def build_shop_content_widget(
             layout.addWidget(QLabel("You own everything the shop sells!"))
         _fill_money_lines(money, data)
         layout.addSpacing(_SHOP_SECTION_GAP)
+        boost = shop_mod.item_stat_boost(data)
+        boost_lbl = item_boost_label(data)
+        if boost_lbl is not None:
+            layout.addWidget(boost_lbl)
         # Every item with a gold price, not just today's slots.
         _add_section_heading(layout, "Purchasable items", owned, shop_mod.collectibles_for_gold(data))
         daily_grid = QGridLayout()
@@ -343,7 +354,7 @@ def build_shop_content_widget(
                 c = shop_mod.get_collectible(cid)
                 if not c:
                     continue
-                icon, name_cell = item_row_widgets(c, int(slot.get("quality", 0) or 0))
+                icon, name_cell = item_row_widgets(c, int(slot.get("quality", 0) or 0), boost=boost)
                 if icon is not None:
                     daily_grid.addWidget(icon, r, 0)
                 daily_grid.addWidget(name_cell, r, 1)
@@ -410,6 +421,7 @@ def build_shop_content_widget(
             trade_gold_btn.setEnabled(money > 0)
             trade_gold_btn.clicked.connect(on_trade_gold_for_xp)
             layout.addWidget(trade_gold_btn)
+            _add_trade_note(layout)
 
         # --- Stretch: pushes top section up, bottom section down ---
         layout.addStretch()
@@ -445,6 +457,8 @@ def build_shop_content_widget(
             spend_gems_btn.setEnabled(shop_mod.can_craft(gems, craft))
             spend_gems_btn.clicked.connect(lambda checked=False, shown=craft: on_spend_gems(shown))
         layout.addWidget(spend_gems_btn)
+        if crafts_done and not gold_done:
+            _add_trade_note(layout)  # else it's already under the gold trade
 
         # The tie's pick was kept by the save above, so the next build names the same colors.
         if has_prism:
@@ -465,7 +479,9 @@ def build_shop_content_widget(
             crafted_row = QHBoxLayout()
             crafted_row.setContentsMargins(0, 0, 0, 0)
             # The quality it was crafted at, not what refining has made of it since.
-            icon, name_cell = item_row_widgets(crafted, int(data.get("shop_last_crafted_quality") or 0))
+            icon, name_cell = item_row_widgets(
+                crafted, int(data.get("shop_last_crafted_quality") or 0), boost=boost
+            )
             if icon is not None:
                 crafted_row.addWidget(icon)
             crafted_row.addWidget(name_cell, 1)

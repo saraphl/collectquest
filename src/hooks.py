@@ -243,7 +243,9 @@ def _revert_last_review_rewards() -> bool:
             dq = data.get("daily_quests") or []
             if 0 <= idx < len(dq):
                 dq[idx]["progress"] = progress_before
+        level_before = data.get("level", 1)
         data["level"] = xp.level_from_total_xp(data["total_xp"])
+        review_rewards.undo_bought_xp(data, level_before, deltas.get("leveled_from"))
         # Point the high-water mark at the newest surviving revlog row: still naming the deleted
         # one would make _a_review_was_undone read every later undo as a reverted review.
         try:

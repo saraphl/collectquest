@@ -24,6 +24,14 @@ DUNGEON_STEP_PERCENT = 20
 SHARD_LUCK_STEP_PERCENT = 30
 # Refinement opens one level band per level; the first costs 3 points, each next one 1 more.
 REFINEMENT_FIRST_COST = 3
+# Percent every item stat is raised by per Item mastery level.
+ITEM_MASTERY_STEP_PERCENT = 5
+ITEM_MASTERY_FIRST_COST = 3
+# Stat upgrade levels, summed over all of them, that show Item mastery's row, that open its first
+# level, and that each further level takes on top: one per stat, so its price keeps pace with theirs.
+ITEM_MASTERY_SHOWN_AT = 7
+ITEM_MASTERY_FIRST_NEEDS = 14
+ITEM_MASTERY_NEXT_NEEDS = 7
 # Gems of every color the first trade for an extra prestige point takes; each later one in the run
 # takes one more.
 GEM_TRADE_EACH = 3
@@ -98,6 +106,10 @@ UPGRADES: tuple[dict[str, Any], ...] = (
     # Under Boosts & unlocks, drawn on its own row after Starting gold (one band per level, capped).
     {"key": "refinement", "title": "Refinement", "starting": True, "own_row": True,
      "max_level": shop.REFINEMENT_BANDS_MAX, "first_cost": REFINEMENT_FIRST_COST},
+    # Below Refinement, on its own row too: hidden, then locked, until enough stat levels are bought.
+    {"key": "item_mastery", "title": "Item mastery", "starting": True, "own_row": True,
+     "effect": f"+{ITEM_MASTERY_STEP_PERCENT}% to every item stat",
+     "step": ITEM_MASTERY_STEP_PERCENT, "unit": "%", "first_cost": ITEM_MASTERY_FIRST_COST},
 )
 
 
@@ -123,6 +135,27 @@ def unlock_available(state: Dict[str, Any], unlock: dict[str, Any]) -> bool:
     return required is None or required in owned_unlocks(state)
 
 
+def keys_ever_owned(state: Dict[str, Any]) -> set[str]:
+    """Item ids of the unlocks' keys held in this run or any before it."""
+    recorded = state.get("keys_ever_owned")
+    held = {*(recorded if isinstance(recorded, list) else ()), *(state.get("owned_collectibles") or ())}
+    return held & {u["item"] for u in UNLOCKS}
+
+
+def unlock_visible(state: Dict[str, Any], unlock: dict[str, Any]) -> bool:
+    """Whether the window lists an unlock: once bought, or once its key has been owned in some run
+    and the unlock it requires is bought."""
+    if unlock["key"] in owned_unlocks(state):
+        return True
+    return unlock["item"] in keys_ever_owned(state) and unlock_available(state, unlock)
+
+
+def more_to_unlock(state: Dict[str, Any]) -> bool:
+    """True while Item mastery or a key's unlock is still hidden."""
+    mastery = next(u for u in UPGRADES if u["key"] == "item_mastery")
+    return not upgrade_visible(state, mastery) or not all(unlock_visible(state, u) for u in UNLOCKS)
+
+
 def grant_unlock_items(state: Dict[str, Any]) -> None:
     """Add every bought unlock's item the run doesn't hold yet. An unlock whose requirement wasn't
     granted is skipped, so a key never arrives without the one below it."""
@@ -141,10 +174,10 @@ def grant_unlock_items(state: Dict[str, Any]) -> None:
 
 
 def buy_unlock(state: Dict[str, Any], key: str) -> bool:
-    """Buy a one-time unlock; its item is granted at once. False if unknown, owned, locked or
+    """Buy a one-time unlock; its item is granted at once. False if unknown, owned, hidden or
     unaffordable."""
     unlock = next((u for u in UNLOCKS if u["key"] == key), None)
-    if unlock is None or key in owned_unlocks(state) or not unlock_available(state, unlock):
+    if unlock is None or key in owned_unlocks(state) or not unlock_visible(state, unlock):
         return False
     if not spend_prestige_points(state, unlock["cost"]):
         return False
@@ -226,7 +259,30 @@ def refinement_max_level(state: Dict[str, Any]) -> int:
     return refinement_bands(state) * shop.CRAFT_LEVELS_PER_GEM
 
 
+def stat_upgrade_levels(state: Dict[str, Any]) -> int:
+    """Levels bought across the stat upgrades, those under Boosts & unlocks left out."""
+    levels = upgrade_levels(state)
+    return sum(levels[u["key"]] for u in UPGRADES if not u.get("starting"))
+
+
+def item_mastery_percent(state: Dict[str, Any]) -> int:
+    """Percent every item stat is raised by."""
+    return ITEM_MASTERY_STEP_PERCENT * max(0, upgrade_levels(state)["item_mastery"])
+
+
+def item_mastery_levels_needed(state: Dict[str, Any]) -> int:
+    """Stat upgrade levels still to buy before the next Item mastery level opens, 0 once it has."""
+    level = max(0, upgrade_levels(state)["item_mastery"])
+    needs = ITEM_MASTERY_FIRST_NEEDS + ITEM_MASTERY_NEXT_NEEDS * level
+    return max(0, needs - stat_upgrade_levels(state))
+
+
 def upgrade_visible(state: Dict[str, Any], upgrade: dict[str, Any]) -> bool:
+    if upgrade["key"] == "item_mastery":
+        return (
+            item_mastery_percent(state) > 0
+            or stat_upgrade_levels(state) >= ITEM_MASTERY_SHOWN_AT
+        )
     return not upgrade.get("needs_refinement") or refinement_bands(state) >= 1
 
 
@@ -249,13 +305,15 @@ def spend_prestige_points(state: Dict[str, Any], cost: int) -> bool:
 
 def buy_upgrade(state: Dict[str, Any], key: str) -> bool:
     """Buy the next level of one upgrade; starting gold also pays out at once. False if unaffordable,
-    maxed or hidden."""
+    maxed, locked or hidden."""
     upgrade = next((u for u in UPGRADES if u["key"] == key), None)
     if upgrade is None or not upgrade_visible(state, upgrade):
         return False
     ups = state.get("prestige_upgrades") or {}
     level = int(ups.get(key, 0) or 0)
     if "max_level" in upgrade and level >= upgrade["max_level"]:
+        return False
+    if key == "item_mastery" and item_mastery_levels_needed(state) > 0:
         return False
     if not spend_prestige_points(state, upgrade_cost(level, key)):
         return False
@@ -314,6 +372,8 @@ def perform_prestige(col: Any = None, force: bool = False) -> bool:
     new_state["prestige_points_spent"] = int(data.get("prestige_points_spent", 0) or 0)
     new_state["prestige_upgrades"] = data.get("prestige_upgrades") or {}
     new_state["prestige_unlocks"] = sorted(owned_unlocks(data))
+    # Written only here: until a prestige takes them, the collection itself holds this run's keys.
+    new_state["keys_ever_owned"] = sorted(keys_ever_owned(data))
     grant_unlock_items(new_state)
     # The track persists (two objectives ask for prestiges), so the prestige is counted on the kept
     # state. No collection: streak fields are still defaults, and a recharge would write a 0-day charge.

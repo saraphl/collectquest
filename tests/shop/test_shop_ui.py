@@ -389,6 +389,8 @@ for name, owned_ids, gold_trade, gem_trade in stages:
     d = open_shop()
     check(f"{name}: gold trade {'shown' if gold_trade else 'hidden'}", bool(buttons(d, "Trade all gold")) == gold_trade)
     check(f"{name}: gem trade {'shown' if gem_trade else 'hidden'}", bool(buttons(d, "Trade all gems")) == gem_trade)
+    notes = [l for l in d.findChildren(QtWidgets.QLabel) if l.text() == "XP from trading doesn't earn level-up gold."]
+    check(f"{name}: one note on what trading doesn't earn", len(notes) == 1, str(len(notes)))
     check(f"{name}: Craft only while something is left to craft", bool(buttons(d, "Craft a level")) != gem_trade)
     check(f"{name}: gems still on sale", any(s.get("type") == "gem" for s in STATE["shop_daily_slots"]))
     check(f"{name}: restock still offered", bool(buttons(d, "Restock")))

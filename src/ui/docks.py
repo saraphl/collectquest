@@ -682,6 +682,7 @@ def toggle_shop_panel(mw: QWidget, on_refresh: Callable[[], None]) -> None:
     # Stamped like the popup's, so undo can't lock the panel again today.
     if gate_before != today:
         storage.save(data)
+    mw._collectquest_shop_on_refresh = on_refresh
     if getattr(mw, "_collectquest_shop_dock", None) is None:
         _create_shop_dock(mw)
     dock = mw._collectquest_shop_dock
@@ -705,6 +706,19 @@ def refresh_progress_panel(mw: QWidget) -> None:
     content = build_progress_content_widget(dock, on_refresh, for_panel=True)
     dock.setWidget(content)
     _install_content_cursor_filter(dock, content)
+
+
+def refresh_shop_panel(mw: QWidget) -> None:
+    """Rebuild the Shop panel if it's visible. Not part of the per-answer refresh: only for changes
+    made outside the shop that alter what it shows, as prestige's do."""
+    dock = getattr(mw, "_collectquest_shop_dock", None)
+    on_refresh = getattr(mw, "_collectquest_shop_on_refresh", None)
+    if dock is None or not dock.isVisible() or not callable(on_refresh):
+        return
+    old = dock.widget()
+    if old:
+        old.deleteLater()
+    dock.setWidget(build_shop_content_widget(dock, on_refresh, dock.hide, for_panel=True))
 
 
 def restore_saved_panels(mw: QWidget, data: dict, on_refresh: Callable[[], None]) -> None:

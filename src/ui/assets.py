@@ -499,13 +499,15 @@ def finish_drawn_button(btn, row: QHBoxLayout):
     return btn
 
 
-def item_row_widgets(c: dict, quality: int = 0, note: str = "") -> "tuple[QLabel | None, QWidget]":
+def item_row_widgets(
+    c: dict, quality: int = 0, note: str = "", boost: float = 1.0
+) -> "tuple[QLabel | None, QWidget]":
     """Icon and name/effect cell for one collectible, as the shop's rows draw it; shared by every
-    place showing an item just gained. `note` is quality_name_label's."""
+    place showing an item just gained. `note` is quality_name_label's, `boost` shop.item_stat_boost."""
     from .. import shop as shop_mod
     from .constants import _MUTED_STAT_STYLE
 
-    effect = shop_mod.effect_text(c, quality)
+    effect = shop_mod.effect_text(c, quality, boost)
     pm = _icon_pixmap(c["image"])
     icon = None
     if pm:
@@ -524,17 +526,34 @@ def item_row_widgets(c: dict, quality: int = 0, note: str = "") -> "tuple[QLabel
     return (icon, name_cell)
 
 
-def add_item_row(layout, c: dict, quality: int = 0, note: str = "") -> None:
+def add_item_row(
+    layout, c: dict, quality: int = 0, note: str = "", boost: float = 1.0
+) -> None:
     """Lay one item's icon and name/effect cell into `layout` as a row, `note` after the name."""
     from aqt.qt import QHBoxLayout
 
     row = QHBoxLayout()
     row.setContentsMargins(0, 0, 0, 0)
-    icon, name_cell = item_row_widgets(c, quality, note)
+    icon, name_cell = item_row_widgets(c, quality, note, boost)
     if icon is not None:
         row.addWidget(icon)
     row.addWidget(name_cell, 1)
     layout.addLayout(row)
+
+
+def item_boost_label(data: dict, named: bool = False) -> "QLabel | None":
+    """"Item stats raised by 10%.", small and gray, or None without Item mastery; `named` puts the
+    upgrade's name in front."""
+    from .. import prestige as prestige_mod
+    from .constants import _MUTED_STAT_STYLE
+
+    percent = prestige_mod.item_mastery_percent(data)
+    if percent <= 0:
+        return None
+    prefix = "Item mastery: item" if named else "Item"
+    lbl = QLabel(f"{prefix} stats raised by {percent}%.")
+    lbl.setStyleSheet(_MUTED_STAT_STYLE)
+    return lbl
 
 
 def add_section_heading(

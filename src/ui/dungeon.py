@@ -215,10 +215,11 @@ def _revealed(took: dict[str, Any], qualities: dict[str, int]) -> str:
 
 def _add_loot(
     layout: QVBoxLayout, gold: int, gems: int, items: list[tuple[str, int, str]], shards: int = 0,
-    visible: int | None = None,
+    visible: int | None = None, boost: float = 1.0,
 ) -> None:
     """"Total loot: 26g, 5 gems, 2 shards, unique item", plus each (item, quality, note) of `items`
-    on its own row beneath (named there, not twice). Past `visible` rows they scroll in a box."""
+    on its own row beneath (named there, not twice). Past `visible` rows they scroll in a box.
+    `boost` is shop.item_stat_boost."""
     items = [entry for entry in items if entry[0]]
     parts = []
     if gold:
@@ -233,7 +234,7 @@ def _add_loot(
     rows = [(c, q, note) for cid, q, note in items if (c := shop_mod.get_collectible(cid))]
     if visible is None or len(rows) <= visible:
         for c, quality, note in rows:
-            add_item_row(layout, c, quality, note)
+            add_item_row(layout, c, quality, note, boost)
         return
     # As the Items window's list: no frame, a vertical bar only, `visible` rows tall.
     holder = QWidget()
@@ -241,7 +242,7 @@ def _add_loot(
     inner.setContentsMargins(0, 0, _SCROLL_GAP, 0)
     inner.setSpacing(layout.spacing())
     for c, quality, note in rows:
-        add_item_row(inner, c, quality, note)
+        add_item_row(inner, c, quality, note, boost)
     holder.ensurePolished()  # so the rows are measured in the fonts they're drawn in
     shown = [inner.itemAt(i).layout().sizeHint().height() for i in range(visible)]
     scroll = QScrollArea()
@@ -588,6 +589,7 @@ def _add_idle(layout: QVBoxLayout, data: dict[str, Any]) -> None:
         [(cid, q, "") for cid, q in items]
         + [(last.get("bonus_item"), int(last.get("bonus_quality") or 0), "bonus")],
         int(last.get("shards") or 0), visible=_SUMMARY_ITEM_ROWS,
+        boost=shop_mod.item_stat_boost(data),
     )
     _add_pathway_list(layout, last.get("picked") or [], reveal=True, qualities=dict(items),
                       scrambler=last.get("scrambler"))
@@ -735,6 +737,7 @@ def _add_treasure(layout: QVBoxLayout, data: dict[str, Any]) -> None:
         [(cid, q, "") for cid, q in totals["items"]]
         + [(totals["bonus_item"], totals["bonus_quality"], "bonus")],
         totals["shards"], visible=_TREASURE_ITEM_ROWS,
+        boost=shop_mod.item_stat_boost(data),
     )
     _add_pathway_list(
         layout, [e.get("took") for e in dungeon_mod.picks(data)], reveal=True,

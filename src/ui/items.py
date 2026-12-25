@@ -32,6 +32,7 @@ from .assets import (
     equalize_button_widths,
     exec_dialog,
     finish_drawn_button,
+    item_boost_label,
     item_row_widgets,
     pad_detail_window,
     quality_color,
@@ -74,6 +75,9 @@ _FILTER_STATUSES = {
     "ready": (shop_mod.REFINE_READY,),
 }
 
+
+# Between the three lines above the list: shards, how far they reach, Item mastery.
+_BAR_LINE_GAP = 4
 
 _NO_BREAK_SPACE = "\u00a0"
 _WORD_JOINER = "\u2060"  # zero-width, so the text's own hyphen and slash stay as they are
@@ -215,6 +219,7 @@ def _items_list(
         note = QLabel("No items match this filter.")
         note.setStyleSheet(_DETAIL_MUTED)
         list_layout.addWidget(note)
+    boost = shop_mod.item_stat_boost(data)
     buttons = []
     tag = None
     for cid in owned_list:
@@ -224,7 +229,7 @@ def _items_list(
         row = QHBoxLayout()
         # The shop's name/effect cell, so both windows wrap and style it alike; the level is ours.
         icon, name_cell = item_row_widgets(
-            c, shop_mod.item_quality(data, cid), shop_mod.origin_note(c)
+            c, shop_mod.item_quality(data, cid), shop_mod.origin_note(c), boost
         )
         if icon is not None:
             row.addWidget(icon, 0, Qt.AlignmentFlag.AlignTop)
@@ -319,22 +324,37 @@ def _add_list_bar(
     layout: QVBoxLayout, data: dict, view: dict | None = None,
     on_change: Callable[[str], None] | None = None,
 ) -> None:
-    """The row above the list: the Shards held and how far they reach, once refinement is unlocked,
-    and with `on_change` the list's Sort and Show drop-downs to their right, line for line."""
+    """The rows above the list: the Shards held and how far they reach, once refinement is unlocked,
+    then what Item mastery raises stats by; with `on_change` the list's Sort and Show drop-downs to
+    their right, line for line unless all three are shown."""
     unlocked = shop_mod.refinement_unlocked(data)
-    if not unlocked and on_change is None:
+    boost_lbl = item_boost_label(data, named=True)
+    if not unlocked and boost_lbl is None and on_change is None:
         return
     grid = QGridLayout()
     grid.setContentsMargins(0, 0, 0, 0)
     grid.setColumnStretch(1, 1)  # the slack goes between the two halves
+    lines: list[QWidget] = []
     if unlocked:
         text = QLabel(f"Refinement shards: {shop_mod.shards(data)}")
         pm = _pixmap("currency/shard.png", 20)
-        grid.addWidget(_label_with_pixmap(pm, text) if pm else text, 0, 0)
+        lines.append(_label_with_pixmap(pm, text) if pm else text)
         top = prestige_mod.refinement_max_level(data)
         note = QLabel(f"Items up to level {top} can be refined.")
         note.setStyleSheet(_MUTED_STAT_STYLE)
-        grid.addWidget(note, 1, 0)
+        lines.append(note)
+    if boost_lbl is not None:
+        lines.append(boost_lbl)
+    if len(lines) > 2:
+        # Stacked closer than the two drop-downs, so all three lines fit beside them.
+        stack = QVBoxLayout()
+        stack.setSpacing(_BAR_LINE_GAP)
+        for line in lines:
+            stack.addWidget(line)
+        grid.addLayout(stack, 0, 0, 2, 1, Qt.AlignmentFlag.AlignVCenter)
+    else:
+        for i, line in enumerate(lines):
+            grid.addWidget(line, i, 0)
     if on_change is not None:
         # Both filters are about refining, so Show waits for refinement as the Shards do.
         rows = [("Sort:", _SORTS, "sort")] + ([("Show:", _FILTERS, "filter")] if unlocked else [])
@@ -372,7 +392,7 @@ def build_items_content(
     layout.addSpacing(4)
 
     # The items' own share of the panel's Stats section: what this collection alone adds.
-    add_stats_rows(layout, stats_mod.item_stats(owned, quality))
+    add_stats_rows(layout, stats_mod.item_stats(owned, quality, shop_mod.item_stat_boost(data)))
     layout.addSpacing(8)
 
     if not owned_list:

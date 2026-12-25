@@ -215,41 +215,42 @@ for pt in (10, 14):
     print(f"\nKey unlocks at {pt}pt")
     STATE.clear()
     STATE.update(ready_state(62))
-    STATE.update(prestige_points_total=11, prestige_points_spent=0)
+    STATE.update(prestige_points_total=11, prestige_points_spent=0,
+                 keys_ever_owned=["key_bronze", "key_silver"])
     ui_prestige.show_prestige_dialog(None, lambda: None)
     d = DIALOGS[-1]
     unlock_btn = button(d, "Buy (5 pt)")
-    locked = [l for l in d.findChildren(QtWidgets.QLabel) if l.text() == "Locked"]
-    check("Silver key reads Locked until Bronze is bought",
-          len(locked) == 1 and "Bronze key" in (locked[0].property("cq_hover_tip") or ""))
-    silver_title = next(l for l in d.findChildren(QtWidgets.QLabel) if l.text().strip() == "Silver key")
-    check("locked row is greyed", "#888" in locked[0].styleSheet() and "#888" in silver_title.styleSheet())
+    check("Silver key is hidden until Bronze is bought",
+          not any(l.text().strip() == "Silver key" for l in d.findChildren(QtWidgets.QLabel)))
     before = label_ys(d)
     unlock_btn.click()
     settle()
-    unlocked = [l for l in d.findChildren(QtWidgets.QLabel) if l.text() == "Unlocked"]
-    check("bought unlock reads Unlocked", len(unlocked) == 1)
+    unlocked = [l for l in d.findChildren(QtWidgets.QLabel) if l.text() == "Owned"]
+    check("bought unlock reads Owned", len(unlocked) == 1)
     # Read after the click: the Silver key's two-digit Buy now on offer may widen the column.
     upgrade_width = button(d, "Buy (1 pt)").width()
-    check("Unlocked keeps the Buy column's width",
+    check("Owned keeps the Buy column's width",
           bool(unlocked) and unlocked[0].width() == upgrade_width,
           f"{unlocked[0].width() if unlocked else None} vs {upgrade_width}")
     after = label_ys(d)
-    moved = {k: (before[k], after[k]) for k in before if k in after and before[k] != after[k]}
-    check("buying the unlock moves nothing", not moved, str(moved))
+    # The hint and what's below it make way for the Silver key's row; nothing above may move.
+    hint_y = next(y for k, y in before.items() if k.startswith("Progress further"))
+    moved = {k: (before[k], after[k]) for k in before
+             if k in after and before[k] != after[k] and before[k] < hint_y}
+    check("buying the unlock moves nothing above the new row", not moved, str(moved))
+    check("and the window still fits its content", d.height() == d.sizeHint().height(),
+          f"{d.height()} vs {d.sizeHint().height()}")
     check("points spent and Bronze key granted at once",
           STATE["prestige_points_spent"] == 5 and "key_bronze" in STATE["owned_collectibles"])
     silver_btn = button(d, "Buy (10 pt)")
-    silver_title = next(l for l in d.findChildren(QtWidgets.QLabel) if l.text().strip() == "Silver key")
-    check("Silver key row loses its grey once Bronze is bought", not silver_title.styleSheet())
     check("Silver key offered once Bronze is bought, but unaffordable", not silver_btn.isEnabled())
     button(d, "Prestige now").click()
     settle()
     check("next run starts with the Bronze key",
           STATE["level"] == 1 and STATE["owned_collectibles"] == ["key_bronze"]
           and STATE["prestige_unlocks"] == ["bronze_key"])
-    check("unlock is still Unlocked after prestiging",
-          any(l.text() == "Unlocked" for l in d.findChildren(QtWidgets.QLabel)))
+    check("unlock is still Owned after prestiging",
+          any(l.text() == "Owned" for l in d.findChildren(QtWidgets.QLabel)))
     STATE.update(prestige_points_total=STATE["prestige_points_spent"] + 10)
     d.close()
     ui_prestige.show_prestige_dialog(None, lambda: None)
@@ -259,19 +260,84 @@ for pt in (10, 14):
     check("Silver key granted at once",
           STATE["owned_collectibles"] == ["key_bronze", "key_silver"]
           and STATE["prestige_unlocks"] == ["bronze_key", "silver_key"])
-    check("both unlocks read Unlocked",
-          sum(l.text() == "Unlocked" for l in d.findChildren(QtWidgets.QLabel)) == 2)
+    check("both unlocks read Owned",
+          sum(l.text() == "Owned" for l in d.findChildren(QtWidgets.QLabel)) == 2)
     d.close()
 
 prestige_mod = importlib.import_module("cq.src.prestige")
 s = storage._default_state()
-s.update(prestige_points_total=20)
+s.update(prestige_points_total=20, keys_ever_owned=["key_bronze", "key_silver"])
 check("Silver key can't be bought before Bronze",
       not prestige_mod.buy_unlock(s, "silver_key") and s["prestige_points_spent"] == 0)
 s = {"prestige_unlocks": ["silver_key"], "owned_collectibles": None}
 prestige_mod.grant_unlock_items(s)
 check("a save without the Bronze unlock gets no Silver key, and a None collection is survived",
       s["owned_collectibles"] == [])
+
+print("\nHidden unlocks")
+HINT = "Progress further into the game to show more unlocks."
+BOTH = ["key_bronze", "key_silver"]
+
+
+def listed(**state):
+    """(titles under Boosts & unlocks from Item mastery down, whether the hint follows them all,
+    window size) for a save."""
+    STATE.clear()
+    STATE.update(ready_state(62))
+    STATE.update(state)
+    ui_prestige.show_prestige_dialog(None, lambda: None)
+    d = DIALOGS[-1]
+    ys = {l.text().split(" <")[0]: l.mapTo(d, QtCore.QPoint(0, 0)).y()
+          for l in d.findChildren(QtWidgets.QLabel)}
+    rows = [t for t in ("Item mastery", "Bronze key", "Silver key") if t in ys]
+    hint = HINT in ys
+    if hint:
+        check("the hint is below the last row", ys[HINT] > max(ys[t] for t in ["Refinement", *rows]))
+        lbl = next(l for l in d.findChildren(QtWidgets.QLabel) if l.text() == HINT)
+        box = lbl.parentWidget()
+        check("and centered in its box", bool(lbl.alignment() & QtCore.Qt.AlignmentFlag.AlignHCenter)
+              and abs(lbl.geometry().center().x() - box.rect().center().x()) <= 1)
+    size = (d.width(), d.height())
+    d.close()
+    return rows, hint, size
+
+
+seven = {"xp_percent": 7}
+new = listed()
+check("a new player sees no keys, only the hint", new[:2] == ([], True), str(new))
+check("owning the Bronze key lists its unlock",
+      listed(owned_collectibles=["key_bronze"])[:2] == (["Bronze key"], True))
+check("so does having owned it in an earlier run", listed(keys_ever_owned=["key_bronze"])[0] == ["Bronze key"])
+check("the Silver key's waits for the Bronze unlock", listed(keys_ever_owned=BOTH)[0] == ["Bronze key"])
+check("and for the key itself",
+      listed(keys_ever_owned=["key_bronze"], prestige_unlocks=["bronze_key"])[0] == ["Bronze key"])
+check("with both it's listed, Item mastery still hinted at",
+      listed(keys_ever_owned=BOTH, prestige_unlocks=["bronze_key"])[:2] == (["Bronze key", "Silver key"], True))
+check("the hint stays for a hidden key alone",
+      listed(keys_ever_owned=BOTH, prestige_upgrades=seven)[:2] == (["Item mastery", "Bronze key"], True))
+full = listed(keys_ever_owned=BOTH, prestige_unlocks=["bronze_key"], prestige_upgrades=seven)
+check("no hint once everything is listed",
+      full[:2] == (["Item mastery", "Bronze key", "Silver key"], False), str(full))
+check("the window's width stays the same", new[2][0] == full[2][0], f"{new[2]} vs {full[2]}")
+check("bought unlocks are listed whatever the record says",
+      listed(prestige_unlocks=["bronze_key", "silver_key"])[0] == ["Bronze key", "Silver key"])
+
+s = ready_state(62)
+s.update(owned_collectibles=["key_bronze", "key_silver", "stone"], prestige_points_total=20, prestige_points_spent=0)
+STATE.clear()
+STATE.update(s)
+prestige_mod.perform_prestige()
+check("a prestige records the run's keys", STATE["keys_ever_owned"] == BOTH and STATE["owned_collectibles"] == [],
+      str(STATE["keys_ever_owned"]))
+prestige_mod.perform_prestige(force=True)
+check("and later ones keep them", STATE["keys_ever_owned"] == BOTH)
+old = storage._default_state()
+check("a new save starts with no keys on record", old["keys_ever_owned"] == [])
+check("and stays so when loaded", storage._migrate(copy.deepcopy(old))["keys_ever_owned"] == [])
+del old["keys_ever_owned"]
+check("a save from before the record counts both as owned", storage._migrate(old)["keys_ever_owned"] == BOTH)
+check("a wipe clears the record",
+      storage.carry_preserved_keys({"keys_ever_owned": BOTH}, storage._default_state())["keys_ever_owned"] == [])
 
 print("\nSections")
 STATE.clear()
