@@ -328,7 +328,7 @@ def _add_list_bar(
     then what Item mastery raises stats by; with `on_change` the list's Sort and Show drop-downs to
     their right, line for line unless all three are shown."""
     unlocked = shop_mod.refinement_unlocked(data)
-    boost_lbl = item_boost_label(data, named=True)
+    boost_lbl = item_boost_label(data)
     if not unlocked and boost_lbl is None and on_change is None:
         return
     grid = QGridLayout()

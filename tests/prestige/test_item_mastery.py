@@ -214,8 +214,7 @@ def show(open_window, state):
     return DIALOGS[-1]
 
 
-NOTE = "Item stats raised by 10%."
-ITEMS_NOTE = "Item mastery: item stats raised by 10%."
+NOTE = "Item mastery: Item stats raised by 10%."
 
 print("Prestige window")
 open_prestige = lambda: ui_prestige.show_prestige_dialog(None, lambda: None)
@@ -253,7 +252,7 @@ print("Items window")
 open_items = lambda: ui_items.show_items_dialog(None, lambda: None)
 two = {**stat_levels(19), "item_mastery": 2}
 d = show(open_items, save({**two, "refinement": 1}, owned=["stone"]))
-note, above = label(d, ITEMS_NOTE), label(d, "Items up to level 30")
+note, above = label(d, NOTE), label(d, "Items up to level 30")
 check("the note is right below the refinement one, in its style",
       note is not None and y(note, d) > y(above, d) and note.x() == above.x()
       and note.styleSheet() == above.styleSheet())
@@ -265,14 +264,14 @@ check("all three lines fit beside the two drop-downs", len(combos) == 2
 check("the item and the total are raised", [t.replace("\u00a0", " ") for t in texts(d)].count("+1.1% XP") == 2)
 d.close()
 d = show(open_items, save(two, owned=["stone"]))
-note, sort = label(d, ITEMS_NOTE), label(d, "Sort:")
+note, sort = label(d, NOTE), label(d, "Sort:")
 check("without refinement it sits beside Sort",
       note is not None and abs(note.geometry().center().y() - sort.geometry().center().y()) <= 2)
 check("with room left before it", note.width() >= note.sizeHint().width()
       and note.geometry().right() < sort.geometry().left())
 d.close()
 d = show(open_items, save(two))
-check("shown with nothing owned", label(d, ITEMS_NOTE) is not None)
+check("shown with nothing owned", label(d, NOTE) is not None)
 d.close()
 d = show(open_items, save({"refinement": 1}, owned=["stone"]))
 middle = lambda w: y(w, d) + w.height() / 2
@@ -298,7 +297,7 @@ for name, ups in (("plain", stat_levels(19)), ("raised", two)):
         check("the offer and the last craft are raised",
               "+1.1% XP" in texts(d) and "+1.1g/level, +1.1% XP" in texts(d), texts(d))
     else:
-        check("no note without the upgrade", label(d, "Item stats raised") is None)
+        check("no note without the upgrade", not any("stats raised" in t for t in texts(d)))
     d.close()
 check("the note doesn't widen the window", widths["plain"] == widths["raised"], widths)
 
@@ -318,7 +317,7 @@ next(b for b in d.findChildren(QtWidgets.QPushButton)
      if b.text() == "Buy (3 pt)" and abs(y(b, d) - y(label(d, "Item mastery"), d)) < 20).click()
 settle()
 check("buying Item mastery raises them", "+1.05% XP" in texts(panel.widget())
-      and "Item stats raised by 5%." in texts(panel.widget()), texts(panel.widget()))
+      and "Item mastery: Item stats raised by 5%." in texts(panel.widget()), texts(panel.widget()))
 check("and the purchase survives the rebuild", STATE["prestige_upgrades"].get("item_mastery") == 1
       and STATE["prestige_points_spent"] == 3)
 ui_prestige.QMessageBox.question = staticmethod(lambda *a, **k: QtWidgets.QMessageBox.StandardButton.Yes)

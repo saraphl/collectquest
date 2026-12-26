@@ -541,17 +541,15 @@ def add_item_row(
     layout.addLayout(row)
 
 
-def item_boost_label(data: dict, named: bool = False) -> "QLabel | None":
-    """"Item stats raised by 10%.", small and gray, or None without Item mastery; `named` puts the
-    upgrade's name in front."""
+def item_boost_label(data: dict) -> "QLabel | None":
+    """"Item mastery: Item stats raised by 10%.", small and gray, or None without the upgrade."""
     from .. import prestige as prestige_mod
     from .constants import _MUTED_STAT_STYLE
 
     percent = prestige_mod.item_mastery_percent(data)
     if percent <= 0:
         return None
-    prefix = "Item mastery: item" if named else "Item"
-    lbl = QLabel(f"{prefix} stats raised by {percent}%.")
+    lbl = QLabel(f"Item mastery: Item stats raised by {percent}%.")
     lbl.setStyleSheet(_MUTED_STAT_STYLE)
     return lbl
 
