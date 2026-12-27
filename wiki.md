@@ -394,7 +394,7 @@ The items with shard luck are hidden and unobtainable until you unlock refinemen
 one only opens when the current one is done. **Counters start from zero the moment a milestone
 opens** — nothing you did before it counts.
 
-The `CollectQuest` panel shows the one you're on. The `▸` button beside it opens the full track.
+The `CollectQuest` window shows the one you're on. The `▸` button beside it opens the `Milestones` window around that milestone.
 
 | # | Goal | Reward |
 |---|---|---|

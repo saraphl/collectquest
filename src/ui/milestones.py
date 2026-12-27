@@ -1,12 +1,15 @@
-"""The milestones window: the full track at full size, opened from the panel's [▸] button."""
+"""The milestones window, opened from the panel's [▸] button: the current milestone as a card among its
+neighbors, with buttons that slide through the rest of the track."""
 from __future__ import annotations
 
 from aqt.qt import (
     QDialog,
     QGridLayout,
+    QHBoxLayout,
     QLabel,
-    QRect,
-    QScrollArea,
+    QProgressBar,
+    QPushButton,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
     Qt,
@@ -17,162 +20,275 @@ from .assets import (
     _ink_pixmap,
     add_detail_window_close_row,
     add_detail_window_header,
+    bordered_frame,
+    equalize_button_widths,
     exec_dialog,
     pad_detail_window,
 )
-from .constants import _DETAIL_MUTED, _MARK_ACTIVE_IMAGE
+from .constants import (
+    _DETAIL_MUTED,
+    _DIALOG_BUTTON_MIN_WIDTH,
+    _MARK_ACTIVE_IMAGE,
+    _SEPARATOR_COLOR,
+)
 
-# Markers for the three states an entry can be in. Blank for locked rather than a third glyph: the
-# list reads as a progression, and the eye needs to find the frontier, not label every row.
+# Locked rows get no mark: the list reads as a progression, and the eye needs to find the frontier.
 _MARK_DONE = "✓"
-# Drawn as _MARK_ACTIVE_IMAGE rather than the ⏳ emoji, whose font metrics sat it off the
-# checkmarks; the emoji is the fallback.
-_MARK_ACTIVE = "⏳"
-# Height and downward nudge as fractions of line height, so the mark tracks the checkmark at any
-# font size.
+_MARK_LOCKED = "\u2007"  # figure space: narrower than the checkmark, which an empty label is not
+# The card's hourglass, as a fraction of line height so it follows the font.
 _MARK_ACTIVE_HEIGHT = 0.8
-_MARK_ACTIVE_DROP = 0.1
-_MARK_LOCKED = " "  # figure space: narrower than either mark, so it never widens their column
 
-# Beyond this the table scrolls rather than growing the window off the screen.
-_MAX_TABLE_HEIGHT = 620
-# Font-relative gap right of the rewards column, which is the one that stretches.
-_RIGHT_GUTTER = "MMM"
-# Between the table and the Close button, matching the gap the CollectQuest window leaves between
-# its scroll box and its button row.
+# The opening page: the current milestone, this many finished ones above it, and the rest below.
+_FOCUS_ENTRIES = 7
+_FOCUS_DONE = 3
+# What every other page holds, in rows, and how far a click slides. The card is as tall as four rows,
+# so these pages are as tall as the opening one.
+_PAGE_ROWS = 10
+_CARD_ROWS = 4
+
+_CARD_GAP = 6  # above and below the card
+_CARD_BAR_HEIGHT = 6
+_CARD_BAR_STYLE = (
+    f"QProgressBar {{ border: none; background: {_SEPARATOR_COLOR}; border-radius: 3px; }}"
+    " QProgressBar::chunk { background: #4a90d9; border-radius: 3px; }"
+)
+
+# Above the row of buttons, setting it apart from the track.
+_NAV_GAP = 12
+
 _MUTED = _DETAIL_MUTED
 
-# Grid columns: marker, objective, progress, reward. One grid for header and entries, so "Rewards"
-# sits over its column by construction.
-_COL_MARK, _COL_OBJECTIVE, _COL_PROGRESS, _COL_REWARD = range(4)
-# Widest figure any row can show, used to size the progress column from the running font rather
-# than from a pixel count that only held at the font this was written against.
-_WIDEST_PROGRESS = "15/15"
+# Grid columns. One grid for header and entries, so "Rewards" sits over its column by construction.
+_COL_MARK, _COL_NUMBER, _COL_OBJECTIVE, _COL_REWARD = range(4)
+# Font-relative space kept between the longest objective and the rewards.
+_REWARD_GUTTER = "MMMM"
 
 
-def _add_entry_row(
-    grid: QGridLayout,
-    row: int,
-    index: int,
-    active: int,
-    entry: dict,
-    progress: int,
-    target: int,
-    blocked: bool = False,
-) -> None:
-    """One line of the track: marker, objective, progress when it is running, and the reward."""
-    done = index < active
-    is_active = index == active
-    mark = _MARK_DONE if done else (_MARK_ACTIVE if is_active else _MARK_LOCKED)
-    muted = not done and not is_active
-
-    mark_lbl = QLabel()
-    # Added to the grid before measuring, so it reports the grid's font rather than the app's.
-    grid.addWidget(mark_lbl, row, _COL_MARK)
-    line_h = mark_lbl.fontMetrics().height()
-    mark_pm = (
-        _ink_pixmap(_MARK_ACTIVE_IMAGE, max(1, round(line_h * _MARK_ACTIVE_HEIGHT)))
-        if is_active
-        else None
-    )
-    if mark_pm:
-        mark_lbl.setPixmap(mark_pm)
-        # Only the vertical needs help: a pixmap centers in the row where text sits on a baseline,
-        # leaving it half a line-gap high. Small enough that the label stays shorter than the row.
-        mark_lbl.setContentsMargins(0, max(1, round(line_h * _MARK_ACTIVE_DROP)), 0, 0)
+def _page_range(page: int, active: int, total: int) -> tuple[int, int]:
+    """The first and last milestone on `page`: 0 is the opening one, negative earlier, positive later.
+    A slide stops at the track's ends and fills up from there, short of the current milestone if its
+    card doesn't fit."""
+    if active > total:  # finished: no current milestone, so it opens on the newest rows
+        first, last = max(1, total - _PAGE_ROWS + 1), total
     else:
-        mark_lbl.setText(mark)
+        first = max(1, min(active - _FOCUS_DONE, total - _FOCUS_ENTRIES + 1))
+        last = min(total, first + _FOCUS_ENTRIES - 1)
+    if page < 0:
+        first = max(1, first + page * _PAGE_ROWS)
+        return first, _fill(first, 1, active, total)
+    if page > 0:
+        last = min(total, last + page * _PAGE_ROWS)
+        return _fill(last, -1, active, total), last
+    return first, last
 
-    # Never wrapped, so the markers stay scannable; the dialog is sized from the widest row instead.
+
+def _fill(start: int, step: int, active: int, total: int) -> int:
+    """The milestone a page ends on when filled from `start` in the direction of `step`."""
+    room, end, i = _PAGE_ROWS, start, start
+    while 1 <= i <= total:
+        room -= _CARD_ROWS if i == active else 1
+        if room < 0:
+            break
+        end = i
+        i += step
+    return end
+
+
+def _pages(active: int, total: int) -> list[int]:
+    """Every page number from the start of the track to its end."""
+    low = high = 0
+    while _page_range(low, active, total)[0] > 1:
+        low -= 1
+    while _page_range(high, active, total)[1] < total:
+        high += 1
+    return list(range(low, high + 1))
+
+
+def _objective_text(entry: dict, blocked: bool) -> str:
     text = milestones_mod.objective_label(entry)
-    if is_active and blocked:
-        text += "  " + milestones_mod.CRAFT_BLOCKED_NOTE
-    obj_lbl = QLabel(text)
-    if muted:
-        obj_lbl.setStyleSheet(_MUTED)
-    grid.addWidget(obj_lbl, row, _COL_OBJECTIVE)
+    return f"{text}  {milestones_mod.CRAFT_BLOCKED_NOTE}" if blocked else text
 
-    # Only the active milestone shows a figure. The others have no counter running, so a number
-    # there would imply one.
-    prog_lbl = QLabel(f"{progress}/{target}" if is_active else "")
-    prog_lbl.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-    grid.addWidget(prog_lbl, row, _COL_PROGRESS)
 
-    # Every entry names its reward, completed ones included: this is the only place a granted
-    # reward is ever stated, so the window doubles as the answer to "where is this bonus from?".
-    # Only granted rewards are in full color; the active one is muted with the locked ones.
+def _current_card(index: int, entry: dict, progress: int, target: int, blocked: bool) -> QWidget:
+    """The current milestone, wherever it's listed: objective, progress bar and reward, framed."""
+    holder = QWidget()
+    outer = QVBoxLayout(holder)
+    outer.setContentsMargins(0, _CARD_GAP, 0, _CARD_GAP)
+    card = bordered_frame()
+    outer.addWidget(card)
+    box = QVBoxLayout(card)
+    box.setContentsMargins(10, 8, 10, 8)
+    box.setSpacing(6)
+    head = QHBoxLayout()
+    head.setSpacing(6)
+    title = QLabel(f"{index}. {_objective_text(entry, blocked)}")
+    title.setStyleSheet("font-weight: bold;")
+    mark = _ink_pixmap(
+        _MARK_ACTIVE_IMAGE, max(1, round(card.fontMetrics().height() * _MARK_ACTIVE_HEIGHT))
+    )
+    if mark:
+        mark_lbl = QLabel()
+        mark_lbl.setPixmap(mark)
+        head.addWidget(mark_lbl)
+    head.addWidget(title)
+    head.addStretch()
+    figure = QLabel(f"{progress}/{target}")
+    figure.setStyleSheet("font-weight: bold;")
+    head.addWidget(figure)
+    box.addLayout(head)
+    bar = QProgressBar()
+    bar.setRange(0, max(1, target))
+    bar.setValue(progress)
+    bar.setTextVisible(False)
+    bar.setFixedHeight(_CARD_BAR_HEIGHT)
+    bar.setStyleSheet(_CARD_BAR_STYLE)
+    box.addWidget(bar)
+    reward = QLabel(f"Reward: {entry.get('reward', '')}")
+    reward.setStyleSheet(_MUTED)
+    box.addWidget(reward)
+    return holder
+
+
+def _widest_label(texts) -> int:
+    """The width of the widest of `texts` as a label, which can be more than its text's advance."""
+    return max(QLabel(text).sizeHint().width() for text in texts)
+
+
+def _add_entry_row(grid: QGridLayout, row: int, index: int, done: bool, entry: dict) -> None:
+    """One finished or locked line of the track: marker, number, objective and reward. Only finished
+    ones are in full color."""
+    # Numbered, so rows a slide repeats are recognized.
+    num_lbl = QLabel(str(index))
+    num_lbl.setStyleSheet(_MUTED)
+    num_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+    # Never wrapped, so the markers stay scannable; the dialog is sized from the widest row instead.
+    obj_lbl = QLabel(milestones_mod.objective_label(entry))
+    # Every entry names its reward, finished ones included: nothing else says where a bonus is from.
     reward_lbl = QLabel(entry.get("reward", ""))
+    # Added for locked rows too: Qt drops the spacing beside a column with nothing in it.
+    grid.addWidget(QLabel(_MARK_DONE if done else _MARK_LOCKED), row, _COL_MARK)
     if not done:
+        obj_lbl.setStyleSheet(_MUTED)
         reward_lbl.setStyleSheet(_MUTED)
+    grid.addWidget(num_lbl, row, _COL_NUMBER)
+    grid.addWidget(obj_lbl, row, _COL_OBJECTIVE)
     grid.addWidget(reward_lbl, row, _COL_REWARD)
 
 
-def build_milestones_content(layout: QVBoxLayout, col=None) -> None:
-    """Fill `layout` with the badge, the count and the full ladder. Shared by dialog and tests."""
-    data = storage.load()
-    active = milestones_mod.get_state(data)["active"]
-    done_n = milestones_mod.completed_count(data)
-    total = milestones_mod.TRACK_LENGTH
-    progress, target = milestones_mod.active_progress(data, col)
-
-    add_detail_window_header(layout, "ui/milestones.png", "Milestones", f"{done_n}/{total}")
-    layout.addSpacing(8)
-
-    # Eighteen single-line entries fit without scrolling at the sizes below, but the scroll area is
-    # here so a longer track, or a wrapped objective on a narrow screen, does not clip the last row.
-    inner = QWidget()
-    grid = QGridLayout(inner)
+def _build_page(
+    entries: range, active: int, progress: int, target: int, blocked: bool
+) -> QWidget:
+    """One page of the track: the column headings over `entries`, the current one as a card."""
+    page = QWidget()
+    grid = QGridLayout(page)
     grid.setContentsMargins(0, 0, 0, 0)
     grid.setHorizontalSpacing(8)
     grid.setVerticalSpacing(4)
-    # Sized to the wider of the two marks, measured as their labels will be, so the objectives sit
-    # against them and hold still whichever marks the track's state shows.
-    fm = inner.fontMetrics()
-    hourglass = _ink_pixmap(_MARK_ACTIVE_IMAGE, max(1, round(fm.height() * _MARK_ACTIVE_HEIGHT)))
-    grid.setColumnMinimumWidth(_COL_MARK, max(
-        fm.boundingRect(QRect(), 0, _MARK_DONE).width(), hourglass.width() if hourglass else 0
-    ))
-    # Only the reward column stretches, keeping the progress figure beside its objective.
-    grid.setColumnStretch(_COL_OBJECTIVE, 0)
-    grid.setColumnStretch(_COL_REWARD, 1)
-    # The progress column is sized to its figure and left-aligned, against its objective.
+    # Sized from the whole track, so the columns hold still between pages.
+    ladder = milestones_mod.LADDER
+    grid.setColumnMinimumWidth(_COL_MARK, _widest_label([_MARK_DONE]))
+    grid.setColumnMinimumWidth(_COL_NUMBER, _widest_label(str(i + 1) for i in range(len(ladder))))
     grid.setColumnMinimumWidth(
-        _COL_PROGRESS, inner.fontMetrics().horizontalAdvance(_WIDEST_PROGRESS)
+        _COL_OBJECTIVE,
+        _widest_label(milestones_mod.objective_label(e) for e in ladder)
+        + page.fontMetrics().horizontalAdvance(_REWARD_GUTTER),
     )
+    grid.setColumnMinimumWidth(_COL_REWARD, _widest_label(e.get("reward", "") for e in ladder))
+    grid.setColumnStretch(_COL_REWARD, 1)
 
     for text, column in (("Objectives", _COL_OBJECTIVE), ("Rewards", _COL_REWARD)):
         head_lbl = QLabel(text)
         head_lbl.setStyleSheet(_MUTED + " font-weight: bold;")
         grid.addWidget(head_lbl, 0, column)
 
-    level = xp.level_from_total_xp(data.get("total_xp", 0))
-    blocked = milestones_mod.craft_objective_blocked(data, level)
-    for i, entry in enumerate(milestones_mod.LADDER, start=1):
-        _add_entry_row(grid, i, i, active, entry, progress, target, blocked)
-    grid.setRowStretch(len(milestones_mod.LADDER) + 1, 1)
+    for row, i in enumerate(entries, start=1):
+        entry = milestones_mod.LADDER[i - 1]
+        if i == active:
+            grid.addWidget(_current_card(i, entry, progress, target, blocked), row, 0, 1, -1)
+        else:
+            _add_entry_row(grid, row, i, i < active, entry)
+    grid.setRowStretch(len(entries) + 1, 1)
+    return page
 
-    scroll = QScrollArea()
-    scroll.setWidgetResizable(True)
-    scroll.setFrameShape(QScrollArea.Shape.NoFrame)
-    scroll.setWidget(inner)
-    # Sized from the table's own measurements, since a QScrollArea's hint is tiny; scrolling is only
-    # a safety net.
-    hint = inner.sizeHint()
-    capped = min(hint.height(), _MAX_TABLE_HEIGHT)
-    extra = 0
-    if capped < hint.height():
-        # Capped, so a vertical scrollbar will appear and eat width the table needs.
-        extra = scroll.verticalScrollBar().sizeHint().width()
-    scroll.setMinimumWidth(
-        hint.width() + extra + inner.fontMetrics().horizontalAdvance(_RIGHT_GUTTER)
+
+def _nav_button(text: str) -> QPushButton:
+    btn = QPushButton(text)
+    # Hidden with nothing more to show; its space is kept so the other button and the label stay put.
+    policy = btn.sizePolicy()
+    policy.setRetainSizeWhenHidden(True)
+    btn.setSizePolicy(policy)
+    return btn
+
+
+def build_milestones_content(
+    layout: QVBoxLayout, col=None
+) -> tuple[QPushButton, QPushButton, QPushButton]:
+    """Fill `layout` with the badge, the count and the pages. Returns the previous, next and `Back to
+    current` buttons; the last one is for the dialog's bottom row."""
+    data = storage.load()
+    active = milestones_mod.get_state(data)["active"]
+    total = milestones_mod.TRACK_LENGTH
+    progress, target = milestones_mod.active_progress(data, col)
+    finished = milestones_mod.is_finished(data)
+    blocked = milestones_mod.craft_objective_blocked(
+        data, xp.level_from_total_xp(data.get("total_xp", 0))
     )
-    scroll.setMinimumHeight(capped)
-    layout.addWidget(scroll, 1)
 
-    if milestones_mod.is_finished(data):
+    add_detail_window_header(
+        layout, "ui/milestones.png", "Milestones", f"{milestones_mod.completed_count(data)}/{total}"
+    )
+    layout.addSpacing(8)
+
+    # Every page is built up front: the stack is as big as its biggest, so the window never resizes.
+    pages = _pages(active, total)
+    stack = QStackedWidget()
+    for page in pages:
+        first, last = _page_range(page, active, total)
+        stack.addWidget(_build_page(range(first, last + 1), active, progress, target, blocked))
+    layout.addWidget(stack, 1)
+
+    if finished:
         done_lbl = QLabel(milestones_mod.ALL_COMPLETE_LABEL)
         done_lbl.setStyleSheet(_MUTED)
         layout.addWidget(done_lbl)
+
+    prev_btn = _nav_button("‹ Show previous")
+    next_btn = _nav_button("Show next ›")
+    back_btn = QPushButton("Back to current")
+    range_lbl = QLabel()
+    range_lbl.setStyleSheet(_MUTED)
+    nav = QHBoxLayout()
+    nav.addWidget(prev_btn)
+    nav.addStretch()
+    nav.addWidget(range_lbl)
+    nav.addStretch()
+    nav.addWidget(next_btn)
+    layout.addSpacing(_NAV_GAP)
+    layout.addLayout(nav)
+
+    def _show(index: int) -> None:
+        stack.setCurrentIndex(index)
+        first, last = _page_range(pages[index], active, total)
+        range_lbl.setText(f"{first}–{last} of {total}")
+        for btn, shown in (
+            (prev_btn, index > 0),
+            (next_btn, index < len(pages) - 1),
+            # Only once the card is out of sight; a finished track has none to go back to.
+            (back_btn, not finished and not first <= active <= last),
+        ):
+            # Or Qt hands focus to the opposite button, and another Space would undo the click.
+            if btn.hasFocus() and not shown:
+                stack.setFocus()
+            btn.setVisible(shown)
+
+    # Focused by hand: macOS doesn't focus a clicked button, and the highlight follows the focus.
+    for btn in (prev_btn, next_btn, back_btn):
+        btn.clicked.connect(btn.setFocus)
+    prev_btn.clicked.connect(lambda: _show(stack.currentIndex() - 1))
+    next_btn.clicked.connect(lambda: _show(stack.currentIndex() + 1))
+    back_btn.clicked.connect(lambda: _show(pages.index(0)))
+    _show(pages.index(0))
+    return prev_btn, next_btn, back_btn
 
 
 def show_milestones_dialog(parent: QWidget | None = None, col=None) -> None:
@@ -182,9 +298,15 @@ def show_milestones_dialog(parent: QWidget | None = None, col=None) -> None:
     layout = QVBoxLayout(d)
     layout.setSpacing(6)
     pad_detail_window(layout)
-    build_milestones_content(layout, col)
+    prev_btn, next_btn, back_btn = build_milestones_content(layout, col)
 
-    add_detail_window_close_row(layout, d)
+    close_btn = add_detail_window_close_row(layout, d, left=back_btn)
+    equalize_button_widths(
+        prev_btn, next_btn, back_btn, close_btn, minimum=_DIALOG_BUTTON_MIN_WIDTH
+    )
+    # Lit until another button is pressed, which then takes the highlight and Return.
+    close_btn.setDefault(True)
+    close_btn.setFocus()
 
     # Sized from the content with no floor; nothing wraps, so the hint is exact.
     d.adjustSize()
