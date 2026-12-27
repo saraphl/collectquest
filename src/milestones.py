@@ -1,4 +1,4 @@
-"""Milestones: a sequential track of seventeen objectives, one active at a time
+"""Milestones: a sequential track of eighteen objectives, one active at a time
 (drafts/milestones.md). Counters start from zero when a milestone activates; rewards are derived
 from progress by `granted_value`, never stored, so nothing is granted twice."""
 from __future__ import annotations
@@ -17,6 +17,7 @@ OBJ_CRAFT = "craft"            # craft N items
 OBJ_PRESTIGE = "prestige"      # prestige N times
 OBJ_LOOT = "loot"              # loot N items from dungeon treasure
 OBJ_SUPERIOR = "superior"      # refine N items to Superior
+OBJ_SCRAMBLE = "scramble"      # scramble gems at a gem scrambler N times
 
 # Objectives whose progress is derived from state the game already keeps, rather than tallied here.
 _DERIVED = (OBJ_STREAK,)
@@ -53,12 +54,14 @@ LADDER: tuple[dict[str, Any], ...] = (
      "grants": {"buff_drop_percent": 30}},
     {"objective": OBJ_PRESTIGE, "target": 4, "reward": "Accumulator → +20% cap",
      "grants": {"accumulator_cap_percent": 20}},
-    {"objective": OBJ_LOOT, "target": 3, "reward": "Dungeons bigger by 1 branching",
+    {"objective": OBJ_LOOT, "target": 6, "reward": "Dungeons bigger by 1 branching",
      "grants": {"dungeon_extra_branchings": 1}},
     {"objective": OBJ_STREAK, "target": 16, "reward": "Buffs last 4 days",
      "grants": {"buff_days": 4}},
     {"objective": OBJ_SUPERIOR, "target": 10, "reward": "Refining can skip to Superior (10%)",
      "grants": {"lucky_refine_percent": 10}},
+    {"objective": OBJ_SCRAMBLE, "target": 5, "reward": "Gem scrambling discounted by 30%",
+     "grants": {"scrambler_discount_percent": 30}},
 )
 
 TRACK_LENGTH = len(LADDER)
@@ -259,6 +262,11 @@ def lucky_refine_percent(data: dict[str, Any]) -> int:
     return int(granted_value(data, "lucky_refine_percent", 0))
 
 
+def scrambler_discount_percent(data: dict[str, Any]) -> int:
+    """How much less a gem scrambler destroys, in percent. Granted by #18."""
+    return int(granted_value(data, "scrambler_discount_percent", 0))
+
+
 def magnets_sold_in_shop(data: dict[str, Any]) -> bool:
     """Whether the shop stocks Magnets. #8 grants this; the bonus quest drops them from #5 either way."""
     return bool(granted_value(data, "magnets_in_shop", False))
@@ -352,6 +360,8 @@ def objective_label(entry: dict[str, Any]) -> str:
         return f"Loot {n} items from dungeons"
     if kind == OBJ_SUPERIOR:
         return f"Refine {n} items to Superior"
+    if kind == OBJ_SCRAMBLE:
+        return f"Scramble your gems {n} times"
     return ""
 
 

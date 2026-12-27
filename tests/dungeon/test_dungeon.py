@@ -613,22 +613,23 @@ def _bonus_item():
 
 
 def _milestone_15():
-    print("\nmilestone #15: loot 3 items, then one branching more")
+    print("\nmilestone #15: loot 6 items, then one branching more")
     d = fresh()
     ms = milestones.get_state(d)
     ms.update({"started": "2026-01-01", "active": 15, "active_progress": 0})
     counts = [dungeon._new_dungeon(d)["branchings_total"] for _ in range(2000)]
     check("before: 3 to 6", (min(counts), max(counts)), (3, 6))
+    others = [c for c in shop.loot_collectibles() if c["id"] not in ("mushroom", "poison")]
     for n, took in enumerate(({"kind": "gold", "gold": 30}, {"kind": "unique", "item": "mushroom"},
                               {"kind": "unmarked", "outcome": "unique", "item": "poison"},
-                              {"kind": "unique", "item": "slingshot"})):
+                              *({"kind": "unique", "item": c["id"]} for c in others[:4]))):
         d["dungeon"] = dungeon._new_dungeon(d)
         d["dungeon"]["picked"] = [{"took": took, "auto": False}]
         d["dungeon"]["treasure"] = {"claimed": False}
         review_rewards.claim_dungeon_treasure(d)
-        if n == 2:
-            check("two items, still active", (ms["active"], ms["active_progress"]), (15, 2))
-    check("third item completes it", ms["active"], 16)
+        if n == 5:
+            check("five items, still active", (ms["active"], ms["active_progress"]), (15, 5))
+    check("sixth item completes it", ms["active"], 16)
     check("announced", ms["pending_announcements"][-1], 15)
     counts = [dungeon._new_dungeon(d)["branchings_total"] for _ in range(2000)]
     check("after: 4 to 7", (min(counts), max(counts)), (4, 7))
@@ -1207,7 +1208,12 @@ def _the_prompt_s_offer_resolves_the_branchings_but_never_the_treasures():
 def _the_gem_scrambler():
     print("\nthe gem scrambler")
     for count, fee in ((0, 0), (1, 1), (10, 1), (11, 2), (20, 2), (21, 3), (40, 4)):
-        check(f"fee for {count} gems", dungeon.scrambler_fee(count), fee)
+        check(f"fee for {count} gems", dungeon.scrambler_fee(fresh(), count), fee)
+    # Milestone #18 takes 30% off: 7% of the gems, rounded up.
+    done = fresh()
+    milestones.get_state(done).update(started="y", active=19)
+    for count, fee in ((0, 0), (6, 1), (14, 1), (15, 2), (40, 3), (100, 7), (101, 8)):
+        check(f"discounted fee for {count} gems", dungeon.scrambler_fee(done, count), fee)
 
     def ahead(gems=40, counter=0):
         d = fresh()
@@ -1279,6 +1285,19 @@ def _the_gem_scrambler():
     check("in more than one color", sum(1 for n in d["gems"].values() if n) > 1, True)
     check("summary", dungeon.scrambler_summary(record), "40 gems scrambled, out of which 4 destroyed")
     check("answering twice does nothing", dungeon.resolve_scrambler(d, True), None)
+    # Milestone #18 counts scrambles, not ignored ones, and discounts only those after it.
+    d = ahead()
+    milestones.get_state(d).update(started="y", active=18)
+    fees = []
+    for answer in (False, True, True, True, True, True, True):
+        d["gems"] = {**shop.default_gems(), "blue": 40}
+        d["dungeon"]["scrambler"] = {"waiting": True}
+        fees.append(dungeon.resolve_scrambler(d, answer).get("fee"))
+        if len(fees) == 5:
+            check("#18 at 4 of 5 after an ignore and 4 scrambles", milestones.active_progress(d), (4, 5))
+    check("#18 discounts the scramble after the fifth", fees, [None, 4, 4, 4, 4, 4, 3])
+    check("#18 is announced", [e["objective"] for e in milestones.take_pending_announcements(d)],
+          [milestones.OBJ_SCRAMBLE])
     # It notes how many pathways were taken before it, for the history to place it.
     d = ahead()
     d["dungeon"]["picked"] = [{"took": {"kind": "gold", "gold": 30}}] * 2

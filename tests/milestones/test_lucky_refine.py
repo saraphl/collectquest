@@ -53,7 +53,6 @@ def save(active, owned=CHEAP, shards=999):
 
 print("the milestone")
 entry = m.LADDER[M17 - 1]
-check("#17 is the last one", m.TRACK_LENGTH, M17)
 check("objective", m.objective_label(entry), "Refine 10 items to Superior")
 check("reward", entry["reward"], "Refining can skip to Superior (10%)")
 
@@ -70,10 +69,10 @@ check("the Superior step does", (shop.item_quality(d, CHEAP[0]), m.active_progre
 for cid in CHEAP[1:9]:
     shop.refine_item(d, cid)
     shop.refine_item(d, cid)
-check("nine Superior items, still active", (m.active_progress(d), m.is_finished(d)), ((9, 10), False))
+check("nine Superior items, still active", (m.active_progress(d), m.completed_count(d)), ((9, 10), M17 - 1))
 shop.set_item_quality(d, CHEAP[9], shop.QUALITY_FINE)
 shop.refine_item(d, CHEAP[9])
-check("the tenth completes it, even bought Fine", m.is_finished(d), True)
+check("the tenth completes it, even bought Fine", m.completed_count(d), M17)
 check("and is announced", [e["reward"] for e in m.take_pending_announcements(d)], [entry["reward"]])
 check("the reward is granted", m.lucky_refine_percent(d), 10)
 

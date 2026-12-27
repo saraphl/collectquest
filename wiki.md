@@ -390,7 +390,7 @@ The items with shard luck are hidden and unobtainable until you unlock refinemen
 
 **Unlocks at level 10.** Once you've [prestiged](#prestige) it stays unlocked no matter what level you drop back to.
 
-17 goals worked through one at a time, in a fixed order. Each gives a reward, and the next
+18 goals worked through one at a time, in a fixed order. Each gives a reward, and the next
 one only opens when the current one is done. **Counters start from zero the moment a milestone
 opens** — nothing you did before it counts.
 
@@ -412,28 +412,16 @@ The `CollectQuest` panel shows the one you're on. The `▸` button beside it ope
 | 12 | Complete both daily quests 15 times | Accumulator to +15% cap |
 | 13 | Complete the bonus quest 10 times | Bonus quest buff award chance to 30% |
 | 14 | Prestige 4 times | Accumulator to +20% cap |
-| 15 | Loot 3 items from dungeons | Dungeons bigger by 1 branching |
+| 15 | Loot 6 items from dungeons | Dungeons bigger by 1 branching |
 | 16 | Reach a new 16-day streak | Buffs last 4 days |
 | 17 | Refine 10 items to Superior | Refining can skip to Superior (10%) |
+| 18 | Scramble your gems 5 times | Gem scrambling discounted by 30% |
 
 **Quest reroll** puts a `⟳` button on each unfinished daily quest once #6 is done. It swaps that
 quest for a different kind, keeping the other one and its progress, and can be used once every
 7 days. It only swaps to a quest that can still be finished today: at least its smallest
 possible target must remain (due reviews, or new cards present in the collection), and the target it
 rolls is capped at what remains. The reroll button can even be disabled if no other quest kind is completable today.
-
-**Craft milestones state their position** rather than shrinking or quietly completing. If fewer
-items remain craftable than the milestone still needs, the row reads `(will require prestiging)` —
-prestiging empties your collection and so refills the pool. A level-up can take the note back off
-by unlocking new items.
-
-**Craft gem-only items first** narrows crafting to the 24 items that have no gold price — the ones
-crafting is the only route to — at the usual cost. Once you own all of those that have unlocked at
-your level, crafting goes back to drawing from everything.
-
-**Loot 3 items from dungeons** counts every item a treasure pays, so a [bonus item](#treasure-room) counts too.
-
-**Refine 10 items to Superior** counts every [refinement](#refinement) that makes an item Superior, whatever the item's level. A Fine step doesn't count, and neither does a Superior item found in a dungeon.
 
 Milestones aren't affected by prestiging. They're supposed to be long-term goals rather than repeating objectives within a single prestige run.
 
@@ -558,7 +546,7 @@ After you own every dungeon item, or every one your level can drop, Unknown item
 
 Each branching you find has a **15%** chance to put a gem scrambler on the path ahead, but no more than one can be found per dungeon. It appears halfway through the minimum wait for the next branching (or the treasure), e.g. on the 15th review on Steady difficulty without faster exploration, so the next branching always comes at least that many reviews later. If you hold fewer than **6 gems** at that moment, it doesn't appear, and a later branching can roll for it again.
 
-The scrambler takes every gem you hold and gives them back in random colors, but **one gem per 10**, rounded up, is destroyed in the process, e.g. by putting in 40 gems you get 36 back. Gems your pathways promised aren't yours until the treasure room, so they don't go in. Scrambling helps most when your gems lean heavily on a few colors. You can always choose to ignore it.
+The scrambler takes every gem you hold and gives them back in random colors, but **one gem per 10**, rounded up, is destroyed in the process, e.g. by putting in 40 gems you get 36 back. Once [milestone](#milestones) #18 is done, the cost is 30% lower. Gems your pathways promised aren't yours until the treasure room, so they don't go in. Scrambling helps most when your gems lean heavily on a few colors. You can always choose to ignore it.
 
 ### Treasure room
 

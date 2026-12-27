@@ -124,7 +124,7 @@ SHARDS_PCT_MIN, SHARDS_PCT_MAX = 100, 150
 # halfway through the floor, so the next find always lands well after it (see scrambler_review).
 SCRAMBLER_PERCENT = 15
 SCRAMBLER_MIN_GEMS = 6
-# The fee: one gem per this many inserted, rounded up.
+# The fee: one gem per this many inserted, less milestone #18's discount, rounded up.
 SCRAMBLER_FEE_PER = 10
 
 # --- Auto-pick ---------------------------------------------------------------------------------
@@ -467,8 +467,12 @@ def held_gems(data: dict[str, Any]) -> int:
     return sum(max(0, int(n or 0)) for n in (data.get("gems") or {}).values())
 
 
-def scrambler_fee(count: int) -> int:
-    return -(-max(0, count) // SCRAMBLER_FEE_PER)
+def scrambler_fee(data: dict[str, Any], count: int) -> int:
+    """Gems destroyed by scrambling `count` of them. In whole numbers, so rounding up is exact."""
+    from . import milestones
+
+    kept_percent = 100 - milestones.scrambler_discount_percent(data)
+    return -(-max(0, count) * kept_percent // (100 * SCRAMBLER_FEE_PER))
 
 
 def treasure_ready(data: dict[str, Any]) -> bool:
@@ -910,12 +914,16 @@ def resolve_scrambler(data: dict[str, Any], scramble: bool) -> dict[str, Any] | 
     count = held_gems(data)
     record: dict[str, Any] = {"scrambled": False}
     if scramble and count >= SCRAMBLER_MIN_GEMS:
-        fee = scrambler_fee(count)
+        from . import milestones
+
+        fee = scrambler_fee(data, count)
         gems = shop.default_gems()
         for _ in range(count - fee):
             gems[shop.random_gem_color()] += 1
         data["gems"] = gems
         record.update(scrambled=True, gems=count, fee=fee)
+        milestones.note_event(data, milestones.OBJ_SCRAMBLE)
+        milestones.advance_if_complete(data)
     # The pathways taken before it, so the history lists it where it stood.
     record["after"] = len(picks(data))
     state["scrambler"] = record

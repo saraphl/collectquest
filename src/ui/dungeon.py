@@ -698,7 +698,7 @@ def _add_scrambler(
     enough = count >= dungeon_mod.SCRAMBLER_MIN_GEMS
     if enough:
         text = (
-            f"Scramble your {count} gems? {dungeon_mod.scrambler_fee(count)} will be destroyed in"
+            f"Scramble your {count} gems? {dungeon_mod.scrambler_fee(data, count)} will be destroyed in"
             " the process."
         )
     else:
