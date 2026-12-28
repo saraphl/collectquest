@@ -6,7 +6,6 @@ from typing import Any, Callable
 
 from aqt.qt import (
     QAbstractItemView,
-    QFrame,
     QCheckBox,
     QDialog,
     QHBoxLayout,
@@ -28,14 +27,13 @@ from aqt.qt import (
 from .. import dungeon as dungeon_mod, milestones, review_rewards, shop as shop_mod, storage
 from .assets import (
     _icon_pixmap, add_detail_window_close_row, add_item_row, bordered_frame, equalize_button_widths,
-    exec_dialog, gem_counts_row_widget, load_save,
+    exec_dialog, gem_counts_row_widget, item_boost_label, load_save,
 )
 from .constants import (
     _DETAIL_MUTED,
     _DIALOG_BUTTON_MIN_WIDTH,
     _BOX_BORDER_PX,
     _MUTED_STAT_STYLE,
-    _SEPARATOR_COLOR,
 )
 
 # The window's own icon, at the size the milestones window heads itself with. dungeon.png is
@@ -44,9 +42,6 @@ _HEADER_ICON = "ui/dungeon_window.png"
 _HEADER_ICON_PX = 96
 # Between dungeons the header icon is drawn gray at this opacity, so it can't pass for an open one.
 _DORMANT_ICON_OPACITY = 0.55
-# Around the line that sets the last dungeon's result apart from the search.
-_DIVIDER_LEAD = 12
-_DIVIDER_TRAIL = 4
 _TREASURE_ICON = "dungeon/treasure_chest.png"
 _SCRAMBLER_ICON = "dungeon/gem_scrambler.png"
 _PATH_ICON_PX = 40
@@ -76,9 +71,8 @@ _BONUS_HEADERS = {
 }
 # Tall enough for every row without a scrollbar (five, or six with Shards), short enough not to
 # dominate a small dialog.
-# Item rows the last dungeon's summary and the treasure room show before the rest scroll, sized so
-# the most a dungeon can pay still fits a 768px screen (tests/general/test_window_heights.py).
-_SUMMARY_ITEM_ROWS = 4
+# Item rows the treasure room and the last dungeon show before the rest scroll, sized so the most a
+# dungeon can pay still fits a 768px screen (tests/general/test_window_heights.py).
 _TREASURE_ITEM_ROWS = 6
 # Between the scrolled rows and the scrollbar.
 _SCROLL_GAP = 8
@@ -214,12 +208,13 @@ def _revealed(took: dict[str, Any], qualities: dict[str, int]) -> str:
 
 
 def _add_loot(
-    layout: QVBoxLayout, gold: int, gems: int, items: list[tuple[str, int, str]], shards: int = 0,
-    visible: int | None = None, boost: float = 1.0,
+    layout: QVBoxLayout, data: dict[str, Any], gold: int, gems: int, shards: int,
+    items: list[tuple[str, int, str]],
 ) -> None:
     """"Total loot: 26g, 5 gems, 2 shards, unique item", plus each (item, quality, note) of `items`
-    on its own row beneath (named there, not twice). Past `visible` rows they scroll in a box.
-    `boost` is shop.item_stat_boost."""
+    on its own row beneath (named there, not twice), under what Item mastery raises them by. Past
+    _TREASURE_ITEM_ROWS they scroll in a box."""
+    boost, visible = shop_mod.item_stat_boost(data), _TREASURE_ITEM_ROWS
     items = [entry for entry in items if entry[0]]
     parts = []
     if gold:
@@ -232,7 +227,10 @@ def _add_loot(
         parts.append("unique item" if len(items) == 1 else f"{len(items)} unique items")
     layout.addWidget(_muted("Total loot: " + (", ".join(parts) if parts else "nothing")))
     rows = [(c, q, note) for cid, q, note in items if (c := shop_mod.get_collectible(cid))]
-    if visible is None or len(rows) <= visible:
+    boost_lbl = item_boost_label(data) if rows else None
+    if boost_lbl is not None:
+        layout.addWidget(boost_lbl)
+    if len(rows) <= visible:
         for c, quality, note in rows:
             add_item_row(layout, c, quality, note, boost)
         return
@@ -544,17 +542,14 @@ def _add_pick_log(layout: QVBoxLayout, data: dict[str, Any]) -> None:
 
 
 def _add_idle(layout: QVBoxLayout, data: dict[str, Any]) -> None:
-    """No dungeon open: the search for the next entrance, then the last dungeon's result beneath a
-    divider, so it can't be read as a dungeon still underway."""
-    last = data.get("last_dungeon")
+    """No dungeon open: the search for the next entrance."""
     icon = _centered_icon(_HEADER_ICON, dormant=True)
     if icon:
         layout.addWidget(icon)
     # Answers spent searching, and what they have bought. Only counted above level 15, so the
     # figure is answers that could have found something rather than every card ever answered.
     searched = dungeon_mod.search_reviews(data)
-    has_last = isinstance(last, dict)
-    if has_last:
+    if isinstance(data.get("last_dungeon"), dict):
         layout.addWidget(_title("Review more cards to find the next dungeon."))
         text = f"{_cards(searched)} answered since completing the last dungeon."
     else:
@@ -566,33 +561,6 @@ def _add_idle(layout: QVBoxLayout, data: dict[str, Any]) -> None:
         dungeon_mod.discover_bonus_percent(data), milestones.dungeon_speed_multiplier(data),
         "discovery",
     )
-    if not has_last:
-        return
-    layout.addSpacing(_DIVIDER_LEAD)
-    divider = QFrame()
-    divider.setFrameShape(QFrame.Shape.HLine)
-    divider.setFixedHeight(1)
-    # Pinned, since the default shading is a hard line in dark mode.
-    divider.setStyleSheet(f"QFrame {{ border: none; background-color: {_SEPARATOR_COLOR}; }}")
-    layout.addWidget(divider)
-    layout.addSpacing(_DIVIDER_TRAIL)
-    heading = QLabel("Last dungeon")
-    heading.setStyleSheet("font-weight: bold;")
-    layout.addWidget(heading)
-    items = last.get("items")
-    if not isinstance(items, list):
-        # Recorded before a dungeon could pay more than one item.
-        items = [(last.get("item"), last.get("item_quality"))] if last.get("item") else []
-    items = [(cid, int(q or 0)) for cid, q in items]
-    _add_loot(
-        layout, int(last.get("gold") or 0), int(last.get("gems") or 0),
-        [(cid, q, "") for cid, q in items]
-        + [(last.get("bonus_item"), int(last.get("bonus_quality") or 0), "bonus")],
-        int(last.get("shards") or 0), visible=_SUMMARY_ITEM_ROWS,
-        boost=shop_mod.item_stat_boost(data),
-    )
-    _add_pathway_list(layout, last.get("picked") or [], reveal=True, qualities=dict(items),
-                      scrambler=last.get("scrambler"))
 
 
 def _add_venturing(layout: QVBoxLayout, data: dict[str, Any]) -> None:
@@ -724,24 +692,44 @@ def _add_scrambler(
     return [scramble, ignore] if enough else [ignore]
 
 
-def _add_treasure(layout: QVBoxLayout, data: dict[str, Any]) -> None:
+def _add_treasure_view(
+    layout: QVBoxLayout, data: dict[str, Any], title: str, loot: dict[str, Any], picked: list,
+    scrambler: dict[str, Any] | None,
+) -> None:
+    """The chest, `title`, everything the dungeon paid and the pathways taken, their secrets open.
+    One view for the treasure room and the last dungeon, so the two can't drift apart."""
     icon = _centered_icon(_TREASURE_ICON)
     if icon:
         layout.addWidget(icon)
-    layout.addWidget(_title("Treasure room!"))
-    totals = dungeon_mod.treasure_totals(data)
+    layout.addWidget(_title(title))
+    items = [(cid, int(q or 0)) for cid, q in loot["items"]]
+    _add_loot(
+        layout, data, int(loot.get("gold") or 0), int(loot.get("gems") or 0),
+        int(loot.get("shards") or 0),
+        [(cid, q, "") for cid, q in items]
+        + [(loot.get("bonus_item"), int(loot.get("bonus_quality") or 0), "bonus")],
+    )
+    _add_pathway_list(layout, picked, reveal=True, qualities=dict(items), scrambler=scrambler)
+
+
+def _add_treasure(layout: QVBoxLayout, data: dict[str, Any]) -> None:
     # The items are shown here and nowhere earlier: they are what the dungeon withheld, which is
     # what makes reaching the treasure a reveal rather than a restated total.
-    _add_loot(
-        layout, totals["gold"], totals["gems"],
-        [(cid, q, "") for cid, q in totals["items"]]
-        + [(totals["bonus_item"], totals["bonus_quality"], "bonus")],
-        totals["shards"], visible=_TREASURE_ITEM_ROWS,
-        boost=shop_mod.item_stat_boost(data),
+    _add_treasure_view(
+        layout, data, "Treasure room!", dungeon_mod.treasure_totals(data),
+        [e.get("took") for e in dungeon_mod.picks(data)], dungeon_mod.scrambler_result(data),
     )
-    _add_pathway_list(
-        layout, [e.get("took") for e in dungeon_mod.picks(data)], reveal=True,
-        qualities=dict(totals["items"]), scrambler=dungeon_mod.scrambler_result(data),
+
+
+def _add_last_dungeon(layout: QVBoxLayout, data: dict[str, Any]) -> None:
+    last = data["last_dungeon"]
+    items = last.get("items")
+    if not isinstance(items, list):
+        # Recorded before a dungeon could pay more than one item.
+        items = [(last.get("item"), last.get("item_quality"))] if last.get("item") else []
+    _add_treasure_view(
+        layout, data, "Last dungeon", {**last, "items": items}, last.get("picked") or [],
+        last.get("scrambler"),
     )
 
 
@@ -942,4 +930,34 @@ def show_dungeon_dialog(parent: QWidget | None = None, on_refresh: Callable[[], 
 
     d.finished.connect(_claim_on_close)
     rebuild()
+    exec_dialog(d)
+
+
+def show_last_dungeon_dialog(parent: QWidget | None = None) -> None:
+    """Open what the last dungeon paid, looking as its treasure room did. Nothing without one."""
+    data = load_save()
+    if not isinstance(data.get("last_dungeon"), dict):
+        return
+    d = QDialog(parent)
+    d.setWindowTitle("CollectQuest — Last dungeon")
+    d.setMinimumWidth(_MIN_WIDTH)
+    outer = QVBoxLayout(d)
+    # Nested and spaced like the dungeon window, so the two share their padding.
+    holder = QWidget()
+    inner = QVBoxLayout(holder)
+    inner.setSpacing(_ROW_SPACING)
+    outer.addWidget(holder)
+    _add_last_dungeon(inner, data)
+    inner.addSpacing(8)
+    row = QHBoxLayout()
+    row.addStretch()
+    close_btn = QPushButton("Close")
+    close_btn.clicked.connect(d.accept)
+    equalize_button_widths(close_btn, minimum=_DIALOG_BUTTON_MIN_WIDTH)
+    row.addWidget(close_btn)
+    inner.addLayout(row)
+    close_btn.setDefault(True)
+    close_btn.setFocus()
+    d.adjustSize()
+    QTimer.singleShot(0, lambda: _fit(d))
     exec_dialog(d)

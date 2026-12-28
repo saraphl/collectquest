@@ -556,9 +556,6 @@ Finding it gives 220 XP, and everything your pathways promised has been piling u
 If at least one of them is a tier 2 item, there's also a **33%** chance to get one bonus tier 1 item you don't own, different from every item this dungeon found. It will never be higher in level than the highest tier 2 among them, and has its own quality roll.
 The Dungeon window has to be opened to claim the treasure. Claiming closes the dungeon and starts the search for the next entrance. Nothing expires, so an unclaimed treasure can sit there as long as you like.
 
-Afterwards the Dungeon window keeps showing what that dungeon awarded and what you took at each
-branching, until the next one starts.
-
 ### Reward breakdown
 
 **Everything scales with your bonus stats**, the way quest rewards

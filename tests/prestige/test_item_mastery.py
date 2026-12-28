@@ -339,11 +339,17 @@ dungeon.treasure_totals = lambda data: {
 }
 box = QtWidgets.QWidget()
 ui_dungeon._add_treasure(QtWidgets.QVBoxLayout(box), save(two))
-check("items found are raised", "+1.38% XP" in texts(box), texts(box))
+check("items found are raised", "+1.38% XP" in texts(box) and NOTE in texts(box), texts(box))
 box = QtWidgets.QWidget()
-ui_dungeon._add_idle(QtWidgets.QVBoxLayout(box),
-                     {**save(two), "last_dungeon": {"items": [("stone", shop.QUALITY_FINE)]}})
+found = {"items": [("stone", shop.QUALITY_FINE)]}
+ui_dungeon._add_last_dungeon(QtWidgets.QVBoxLayout(box), {**save(two), "last_dungeon": found})
 check("so are the last dungeon's", "+1.38% XP" in texts(box), texts(box))
+for name, state, want in (("both name the upgrade", {**save(two), "last_dungeon": found}, True),
+                          ("not without it", {**save(), "last_dungeon": found}, False),
+                          ("nor with no item found", {**save(two), "last_dungeon": {"gold": 5}}, False)):
+    box = QtWidgets.QWidget()
+    ui_dungeon._add_last_dungeon(QtWidgets.QVBoxLayout(box), state)
+    check(name, (NOTE in texts(box)) == want, texts(box))
 
 print(f"\n{len(FAILS)} failed" if FAILS else "\nall passed")
 sys.exit(1 if FAILS else 0)

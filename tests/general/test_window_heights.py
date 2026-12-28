@@ -231,6 +231,7 @@ idle.update(last_dungeon=last, dungeon_search_reviews=99_999)
 idle.pop("dungeon", None)
 opened("Dungeon, between dungeons", idle,
        lambda: ui["dungeon"].show_dungeon_dialog(None, lambda: None))
+opened("Last dungeon", idle, lambda: ui["dungeon"].show_last_dungeon_dialog(None))
 opened("Dungeon, exploring", dungeon_state(),
        lambda: ui["dungeon"].show_dungeon_dialog(None, lambda: None))
 three_paths = {"paths": [{"kind": "gold_gems", "gold": 999, "gems": 99}, {"kind": "unmarked"},
@@ -272,8 +273,13 @@ if LOCKED:
     print(f"\nFAIL opened locked instead of in full: {', '.join(LOCKED)}")
     FAILS.append("locked window")
 
+heights = dict(RESULTS)
+if heights["Last dungeon (CollectQuest — Last dungeon)"] != heights["Dungeon, treasure (CollectQuest — Dungeon)"]:
+    print("\nFAIL the last dungeon's window isn't its treasure room's height")
+    FAILS.append("last dungeon and treasure differ")
+
 # Each window above must actually have been measured, or a renamed opener would pass silently.
-EXPECTED = 23
+EXPECTED = 24
 if len(RESULTS) != EXPECTED:
     print(f"\nFAIL measured {len(RESULTS)} windows, expected {EXPECTED}")
     FAILS.append("window count")

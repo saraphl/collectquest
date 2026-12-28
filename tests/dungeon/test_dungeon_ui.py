@@ -125,19 +125,28 @@ for c in shop.COLLECTIBLES:
 print("\nthe four window states")
 noop = lambda *a: None
 
+
+def last_view(layout):
+    """The last dungeon's own window, for the save in use."""
+    ui_dungeon._add_last_dungeon(layout, ui_dungeon.storage.load())
+
+
 use(fresh())
 build("idle, never played", lambda l: ui_dungeon.build_dungeon_content(l, noop))
 
 use(fresh(last_dungeon={"branchings": 4, "gold": 180, "gems": 3, "item": "mushroom",
                         "picked": [{"kind": "gold", "gold": 43},
                                    {"kind": "unique", "item": "mushroom"}]}))
-_, texts = build("idle, last dungeon", lambda l: ui_dungeon.build_dungeon_content(l, noop))
+_, idle = build("idle, after a dungeon", lambda l: ui_dungeon.build_dungeon_content(l, noop))
+if idle != ["Review more cards to find the next dungeon.", "0 cards answered since completing the last dungeon."]:
+    FAILS.append(f"the idle window shows more than the search: {idle}")
+_, texts = build("last dungeon", last_view)
 if not any("Mushroom" in t for t in texts):
     FAILS.append("last dungeon does not name its item")
 use(fresh(last_dungeon={"branchings": 3, "gold": 0, "gems": 0, "item": "mushroom_ii", "item_quality": 1,
                         "bonus_item": "poison", "bonus_quality": 2,
                         "picked": [{"kind": "unique", "item": "mushroom_ii"}]}))
-_, two = build("last dungeon, bonus item", lambda l: ui_dungeon.build_dungeon_content(l, noop))
+_, two = build("last dungeon, bonus item", last_view)
 if "Total loot: 2 unique items" not in two or not any("Superior Poison" in t and "bonus" in t for t in two):
     FAILS.append("a bonus item is not counted, named and labeled")
 use(fresh(last_dungeon={"branchings": 3, "gold": 0, "gems": 0,
@@ -145,10 +154,10 @@ use(fresh(last_dungeon={"branchings": 3, "gold": 0, "gems": 0,
                         "bonus_item": "poison", "bonus_quality": 1,
                         "picked": [{"kind": "unmarked", "outcome": "unique", "item": "slingshot_ii"},
                                    {"kind": "unique", "item": "mushroom"}]}))
-_, three = build("last dungeon, several items", lambda l: ui_dungeon.build_dungeon_content(l, noop))
+_, three = build("last dungeon, several items", last_view)
 use(fresh(last_dungeon={"branchings": 1, "gold": 70, "gems": 0, "items": [],
                         "picked": [{"kind": "unmarked", "outcome": "gold", "gold": 70, "doubled": True}]}))
-_, dbl = build("last dungeon, double reward", lambda l: ui_dungeon.build_dungeon_content(l, noop))
+_, dbl = build("last dungeon, double reward", last_view)
 if not any("Unmarked path (double: 70g)" in t for t in dbl):
     FAILS.append(f"a double reward is not revealed as one: {dbl}")
 rows = [i for i, t in enumerate(three) if any(n in t for n in ("Slingshot", "Mushroom", "Poison"))
@@ -158,10 +167,8 @@ if ("Total loot: 3 unique items" not in three or len(named) < 3
         or not ("Fine Slingshot" in named[0] and "Superior Mushroom" in named[1]
                 and "Poison" in named[2] and "bonus" in named[2])):
     FAILS.append(f"several items are not listed in pick order with the bonus last: {named}")
-# The search leads; the finished dungeon sits under its own heading below it.
-lead, last = "Review more cards to find the next dungeon.", "Last dungeon"
-if lead not in texts or last not in texts or texts.index(lead) > texts.index(last):
-    FAILS.append("idle window does not lead with the search")
+if "Last dungeon" not in texts:
+    FAILS.append("the last dungeon's window isn't titled")
 
 d = fresh()
 d["dungeon"] = dungeon._new_dungeon()
@@ -355,7 +362,7 @@ def list_rows(layout_state):
     use(layout_state)
     holder = QtWidgets.QWidget()
     lay = QtWidgets.QVBoxLayout(holder)
-    ui_dungeon.build_dungeon_content(lay, noop)
+    last_view(lay) if "last_dungeon" in layout_state else ui_dungeon.build_dungeon_content(lay, noop)
     return [x.text().strip() for x in holder.findChildren(QtWidgets.QLabel)
             if x.text().strip()[:2] in ("1.", "2.", "3.", "4.")]
 
@@ -395,7 +402,7 @@ def all_text(state):
     use(state)
     holder = QtWidgets.QWidget()
     lay = QtWidgets.QVBoxLayout(holder)
-    ui_dungeon.build_dungeon_content(lay, noop)
+    last_view(lay) if "last_dungeon" in state else ui_dungeon.build_dungeon_content(lay, noop)
     return " | ".join(x.text() for x in holder.findChildren(QtWidgets.QLabel) if x.text()) \
         + " | " + " | ".join(b.text() for b in holder.findChildren(QtWidgets.QPushButton))
 
@@ -429,7 +436,7 @@ ok = ITEM_NAME in all_text(st)
 print(f"  {'ok  ' if ok else 'FAIL'} revealed at the treasure")
 if not ok: FAILS.append("item never revealed")
 
-# The idle state reports the finished dungeon, where naming it is the point.
+# The last dungeon's window reports the finished one, where naming it is the point.
 ok = ITEM_NAME in all_text(fresh(last_dungeon={"branchings": 3, "gold": 40, "gems": 2,
                                                "item": ITEM, "picked": [{"kind": "unique",
                                                                          "item": ITEM}]}))
@@ -1315,7 +1322,8 @@ for label, st, line, before in (
 ):
     use(st)
     texts = [plain(t) for t in build(f"history, {label}",
-                                     lambda l: ui_dungeon.build_dungeon_content(l, noop))[1]]
+                                     last_view if label == "last dungeon"
+                                     else lambda l: ui_dungeon.build_dungeon_content(l, noop))[1]]
     at = texts.index(line) if line in texts else -1
     ok = at > 0 and texts[at - 1] == before and "Gem scrambler:" not in texts
     print(f"  {'ok  ' if ok else 'FAIL'} {label} lists the scrambler after {before!r}: "
@@ -1328,13 +1336,14 @@ LOOT_IDS = [c["id"] for c in shop.loot_collectibles()]
 
 def item_box(st, label):
     use(st)
-    holder = build(label, lambda l: ui_dungeon.build_dungeon_content(l, noop))[0]
+    holder = build(label, last_view if "last_dungeon" in st
+                   else lambda l: ui_dungeon.build_dungeon_content(l, noop))[0]
     # The holder too, or Qt deletes the box with it before it's read.
     return holder, next(iter(holder.findChildren(QtWidgets.QScrollArea)), None)
 
 
-for screen, limit in (("last dungeon", ui_dungeon._SUMMARY_ITEM_ROWS),
-                      ("treasure", ui_dungeon._TREASURE_ITEM_ROWS)):
+limit = ui_dungeon._TREASURE_ITEM_ROWS
+for screen in ("last dungeon", "treasure"):
     for n in (limit, limit + 1):
         took = [{"kind": "unmarked", "outcome": "unique", "item": cid} for cid in LOOT_IDS[:n]]
         if screen == "treasure":
@@ -1358,9 +1367,76 @@ for screen, limit in (("last dungeon", ui_dungeon._SUMMARY_ITEM_ROWS),
             FAILS.append(f"{screen} item box at {n}")
 
 use(fresh(last_dungeon={"branchings": 1, "picked": [{"kind": "gold", "gold": 30}]}))
-texts = build("history, none", lambda l: ui_dungeon.build_dungeon_content(l, noop))[1]
+texts = build("history, none", last_view)[1]
 if any(t.startswith("Gem scrambler") for t in texts):
     FAILS.append("a dungeon without a scrambler lists one")
+
+print("\nthe last dungeon's window and its button")
+# Claimed for real, so the record is compared with the room it came from.
+st = scrambler_state(scrambler={"scrambled": True, "gems": 40, "fee": 4, "after": 1},
+                     treasure={"claimed": False},
+                     picked=[{"took": t, "auto": False} for t in (
+                         {"kind": "gold", "gold": 30}, {"kind": "unique", "item": LOOT_IDS[0]})])
+st["prestige_upgrades"] = {"item_mastery": 2}
+st["dungeon"]["branchings_done"] = st["dungeon"]["branchings_total"]
+use(st)
+room = build("the room", lambda l: ui_dungeon.build_dungeon_content(l, noop))[1]
+importlib.import_module("cq.src.review_rewards").claim_dungeon_treasure(STATE)
+after = build("the record", last_view)[1]
+ok = "Treasure room!" in room and after == ["Last dungeon" if t == "Treasure room!" else t for t in room]
+print(f"  {'ok  ' if ok else 'FAIL'} reads as the treasure room did")
+if not ok:
+    FAILS.append(f"the last dungeon doesn't read as its treasure room: {room} vs {after}")
+
+progress = importlib.import_module("cq.src.ui.progress")
+
+
+def section_buttons(st):
+    use(st)
+    holder = QtWidgets.QWidget()
+    progress._add_dungeon_section(QtWidgets.QVBoxLayout(holder), STATE, holder, noop, 30, False, 0)
+    return holder, holder.findChildren(progress._ArrowButton)
+
+
+opened = []
+QtWidgets.QDialog.exec = lambda self: opened.append(self.windowTitle()) and 0
+_none, one = section_buttons(fresh())
+record = {"branchings": 1, "gold": 5, "gems": 0, "items": [], "picked": [{"kind": "gold", "gold": 5}]}
+busy = scrambler_state(scrambler=None)
+busy["last_dungeon"] = record
+_both, two = section_buttons(busy)
+for btn in two:
+    btn.click()
+ok = (len(one) == 1 and [b._rewind for b in two] == [True, False]
+      and [b.property("cq_hover_tip") for b in one + two] == ["Next dungeon search", "Last dungeon", "Current dungeon"]
+      and opened == ["CollectQuest — Last dungeon", "CollectQuest — Dungeon"])
+print(f"  {'ok  ' if ok else 'FAIL'} its button comes first, once there is a last dungeon, even inside a new one: {opened}")
+if not ok:
+    FAILS.append("last dungeon button")
+use(fresh())
+ui_dungeon.show_last_dungeon_dialog(None)
+if len(opened) != 2:
+    FAILS.append("a last dungeon window opened without a last dungeon")
+
+
+def ink(btn):
+    """(first row, last row) the button's icon paints, in a color no style uses."""
+    btn.ensurePolished()  # or the style would replace the color set here
+    pal = btn.palette()
+    pal.setColor(QtGui.QPalette.ColorRole.ButtonText, QtGui.QColor("#ff00ff"))
+    btn.setPalette(pal)
+    btn.setFixedHeight(24)
+    img = btn.grab().toImage()
+    rows = [y for y in range(img.height()) for x in range(img.width())
+            if (c := img.pixelColor(x, y)).red() - c.green() > 20 and c.blue() - c.green() > 20]
+    return (min(rows), max(rows)) if rows else None
+
+
+drawn = [ink(b) for b in two]
+ok = None not in drawn and all(abs(sum(r) - 23) <= 1 for r in drawn) and drawn[0] == drawn[1]
+print(f"  {'ok  ' if ok else 'FAIL'} both icons are one height and centered: rows {drawn} of 0-23")
+if not ok:
+    FAILS.append("the section icons don't line up")
 
 QtWidgets.QDialog.exec = lambda self: 0
 # Pathways left manual: the scrambler choice must stay usable on its own.

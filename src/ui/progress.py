@@ -7,8 +7,12 @@ from aqt.qt import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QPainter,
+    QPointF,
+    QPolygonF,
     QProgressBar,
     QPushButton,
+    QRectF,
     QVBoxLayout,
     QWidget,
     Qt,
@@ -26,6 +30,12 @@ def _show_dungeon(owner: QWidget | None, on_refresh: Callable[[], None]) -> None
     from .dungeon import show_dungeon_dialog
 
     show_dungeon_dialog(owner, on_refresh)
+
+
+def _show_last_dungeon(owner: QWidget | None) -> None:
+    from .dungeon import show_last_dungeon_dialog
+
+    show_last_dungeon_dialog(owner)
 
 
 def _show_milestones(owner: QWidget | None, col: Any) -> None:
@@ -56,11 +66,12 @@ def child_window_button(
     opener: Callable[..., None],
     *args: Any,
     for_panel: bool = False,
+    button: QPushButton | None = None,
     **kwargs: Any,
 ) -> QPushButton:
-    """Build a button opening one of this window's child windows, parented to `owner`, or Anki can
-    raise this window over a modal child that then refuses clicks."""
-    btn = QPushButton(label)
+    """Build a button (or wire up `button`) opening one of this window's child windows, parented to
+    `owner`, or Anki can raise this window over a modal child that then refuses clicks."""
+    btn = button or QPushButton(label)
     if for_panel:
         # The dock shrinks to a sliver; without this the button sets a floor it cannot go below.
         btn.setMinimumWidth(1)
@@ -113,16 +124,57 @@ def _reward_span(display_xp: int, reward: str) -> str:
 _SECTION_LINE_SPACING = 2
 
 
-def _section_open_button(parent: QWidget | None, opener, *args: Any) -> QPushButton:
+class _ArrowButton(QPushButton):
+    """A section's [▸], or with `rewind` its [⏮]. Drawn, as the fonts' own two differ in size and
+    height, and some systems draw ⏮ as a color emoji."""
+
+    def __init__(self, rewind: bool = False) -> None:
+        super().__init__()
+        self._rewind = rewind
+        # The size of a common font's ▸, kept in step with the text around it.
+        self._arrow_h = self.fontMetrics().height() * 0.41
+        self._arrow_w = self._arrow_h * 0.86
+        self._bar_w = self._arrow_w / 4 if rewind else 0.0
+        self._glyph_w = 2 * self._arrow_w + 1.7 * self._bar_w if rewind else self._arrow_w
+
+    def glyph_width(self) -> float:
+        return self._glyph_w
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(self.palette().buttonText())
+        x, middle = (self.width() - self._glyph_w) / 2, self.height() / 2
+        top, bottom = middle - self._arrow_h / 2, middle + self._arrow_h / 2
+        if not self._rewind:
+            tip = QPointF(x + self._arrow_w, middle)
+            p.drawPolygon(QPolygonF([QPointF(x, top), QPointF(x, bottom), tip]))
+            return
+        p.drawRect(QRectF(x, top, self._bar_w, self._arrow_h))
+        for i in range(2):
+            left = x + 1.7 * self._bar_w + i * self._arrow_w
+            back = left + self._arrow_w
+            p.drawPolygon(QPolygonF([QPointF(back, top), QPointF(back, bottom), QPointF(left, middle)]))
+
+
+def _section_open_button(
+    parent: QWidget | None, opener, *args: Any, tip: str | None = None, rewind: bool = False
+) -> QPushButton:
     """The [▸] that opens a section's own window: a QPushButton like every control here, beside the
-    count so it reads as part of the heading."""
+    count so it reads as part of the heading. `rewind` makes it a [⏮]; `tip` is its hover tip."""
     # No for_panel: setFixedWidth below pins the width anyway.
-    btn = child_window_button("▸", parent, opener, *args)
+    btn = _ArrowButton(rewind)
+    child_window_button("", parent, opener, *args, button=btn)
     btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
     # Native frame, only narrowed: a bare QPushButton reserves a default minimum width sized for a
     # word, which for a single glyph leaves a button mostly made of padding.
     btn.setStyleSheet("QPushButton { padding: 1px 6px; min-width: 0; }")
-    btn.setFixedWidth(btn.fontMetrics().horizontalAdvance("▸") + 18)
+    btn.setFixedWidth(round(btn.glyph_width()) + 18)
+    btn.setAccessibleName(tip or "Open")
+    if tip:
+        set_hover_tip(btn, tip)
     return btn
 
 
@@ -168,7 +220,8 @@ def _add_prestige_section(
 def _add_dungeon_section(
     layout, data: dict, parent, on_refresh, level: int, for_panel: bool, spacer: int
 ) -> None:
-    """The Dungeon section: heading and [>], with no status line - the window carries the state."""
+    """The Dungeon section: heading, [⏮] for the last dungeon once there is one, and [▸], with no
+    status line - the window carries the state."""
     # Drawn from level 15, or whenever a dungeon is open, since undo can drop the level back to 14.
     if not (level >= dungeon_mod.UNLOCK_LEVEL or dungeon_mod.is_active(data)
             or isinstance(data.get("last_dungeon"), dict)):
@@ -176,7 +229,12 @@ def _add_dungeon_section(
     # The small dungeon icon, which is the right size for a 24px section heading even though it was
     # too small for the window's own 96px header.
     header = section_header("ui/dungeon.png", "Dungeon", for_panel)
-    header.addWidget(_section_open_button(parent, _show_dungeon, on_refresh))
+    if isinstance(data.get("last_dungeon"), dict):
+        header.addWidget(
+            _section_open_button(parent, _show_last_dungeon, tip="Last dungeon", rewind=True)
+        )
+    tip = "Current dungeon" if dungeon_mod.is_active(data) else "Next dungeon search"
+    header.addWidget(_section_open_button(parent, _show_dungeon, on_refresh, tip=tip))
     header.addStretch()
     layout.addLayout(header)
 
