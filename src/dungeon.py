@@ -188,6 +188,25 @@ def is_active(data: dict[str, Any]) -> bool:
     return get_state(data) is not None
 
 
+def loot_revealed(data: dict[str, Any]) -> bool:
+    """Whether the item counts include dungeon loot: from level 15, and for good once the player has
+    prestiged, met a dungeon or owns loot."""
+    # Points without a count mean a save from before prestiges were counted.
+    if any(int(data.get(k, 0) or 0) > 0 for k in ("prestige_count", "prestige_points_total")):
+        return True
+    if is_active(data) or isinstance(data.get("last_dungeon"), dict):
+        return True
+    if xp.level_from_total_xp(int(data.get("total_xp", 0) or 0)) >= UNLOCK_LEVEL:
+        return True
+    owned = set(data.get("owned_collectibles", []))
+    return any(c["id"] in owned for c in shop.loot_collectibles())
+
+
+def shown_collection(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """The items the collection's total counts: the catalog, without loot until it's revealed."""
+    return shop.catalog(data) if loot_revealed(data) else shop.shop_supplied_collectibles(data)
+
+
 def pity_percent(reviews: int) -> int:
     """The pity bonus earned by `reviews` answers with nothing found. Zero below the floor."""
     if reviews < PITY_FLOOR_REVIEWS:

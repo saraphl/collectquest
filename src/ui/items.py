@@ -20,7 +20,7 @@ from aqt.qt import (
     Qt,
 )
 
-from .. import prestige as prestige_mod, shop as shop_mod, stats as stats_mod, storage
+from .. import dungeon as dungeon_mod, prestige as prestige_mod, shop as shop_mod, stats as stats_mod, storage
 from .assets import (
     _label_with_pixmap,
     _pixmap,
@@ -269,21 +269,27 @@ def _box_heights(row_layout: QVBoxLayout, bar_width: int) -> tuple[int, int]:
     return min(full, height(_MIN_ITEM_ROWS)), full
 
 
-def add_route_breakdown(layout: QVBoxLayout, owned: list, data: dict | None = None) -> None:
+def add_route_breakdown(layout: QVBoxLayout, owned: list, data: dict | None = None) -> int:
     """The header total split by how items are obtained: bought, crafted, or found in a dungeon.
     Adds up to the header's denominator, and explains why the shop can be complete while this isn't.
-    Loot shows from 0/16."""
+    Returns the height the loot line would take while it's hidden, else 0."""
     owned_ids = set(owned)
     rows = QVBoxLayout()
     rows.setContentsMargins(0, 0, 0, 0)
     rows.setSpacing(1)
-    for title, pool in (
+    routes = [
         ("Purchasable items", shop_mod.collectibles_for_gold(data)),
         ("Gem-only items", shop_mod.gem_only_collectibles(data)),
-        ("Dungeon loot", shop_mod.loot_collectibles()),
-    ):
+    ]
+    show_loot = data is None or dungeon_mod.loot_revealed(data)
+    if show_loot:
+        routes.append(("Dungeon loot", shop_mod.loot_collectibles()))
+    for title, pool in routes:
         add_section_heading(rows, title, owned_ids, pool)
     layout.addLayout(rows)
+    if show_loot:
+        return 0
+    return rows.itemAt(0).widget().sizeHint().height() + rows.spacing()
 
 
 def _view_combo(options: tuple, view: dict, key: str, on_change: Callable[[str], None]) -> QComboBox:
@@ -384,10 +390,10 @@ def build_items_content(
     view.setdefault("sort", data.get(_SORT_KEY))
 
     breakdown = QVBoxLayout()
-    add_route_breakdown(breakdown, owned, data)
+    hidden_h = add_route_breakdown(breakdown, owned, data)
     add_detail_window_header(
-        layout, "ui/items.png", "Items", f"{len(owned)}/{len(shop_mod.catalog(data))}",
-        beneath=breakdown,
+        layout, "ui/items.png", "Items", f"{len(owned)}/{len(dungeon_mod.shown_collection(data))}",
+        beneath=breakdown, hidden_h=hidden_h,
     )
     layout.addSpacing(4)
 

@@ -482,6 +482,21 @@ check("minimum width stays at the constant", d.minimumWidth() == constants._POPU
       f"{d.minimumWidth()}")
 d.close()
 
+print("\nthe sign is one size with or without Shards, its text centered on it")
+sizes = []
+for upgrades in ({}, {"refinement": 1}):
+    STATE.clear()
+    STATE.update(fresh_state())
+    STATE.update(prestige_upgrades=upgrades)
+    d = open_shop()
+    box = next(l for l in d.findChildren(QtWidgets.QLabel) if l.text() == "Shop").parentWidget()
+    sign = next(l for l in d.findChildren(QtWidgets.QLabel) if l.pixmap() and not l.pixmap().isNull())
+    sizes.append(sign.height())
+    off = sign.geometry().center().y() - box.geometry().center().y()
+    check(f"text centered with {'both lines' if upgrades else 'gold only'}", abs(off) <= 1, str(off))
+    d.close()
+check("same sign size", sizes[0] == sizes[1], str(sizes))
+
 print()
 if FAILS:
     print(f"{len(FAILS)} FAILED: " + ", ".join(dict.fromkeys(FAILS)))

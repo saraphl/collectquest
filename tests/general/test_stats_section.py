@@ -202,7 +202,7 @@ for for_panel in (False, True):
     texts = panel_texts(d, for_panel)
     at, items_at = texts.index("Stats"), texts.index("Items")
     check(f"{where}: only the heading, the totals are in the Stats window", items_at, at + 1)
-    count = f"{len(ITEMS)}/{len(shop.catalog(d))}"
+    count = f"{len(ITEMS)}/{len(dungeon.shown_collection(d))}"
     check(f"{where}: Items keeps only its count",
           (texts[items_at + 1].strip(), [t for t in texts[items_at + 2:] if "%" in t]), (count, []))
     buffed = panel_texts(with_buffs(save(owned_collectibles=ITEMS)), for_panel)

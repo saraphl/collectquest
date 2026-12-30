@@ -179,7 +179,7 @@ Once gem luck % is applied to the base gem chance, the final chance pushed past 
 ## Items
 
 111 items in total, from three places: the shop, gem crafting, and [dungeon](#dungeons) treasure.
-6 items improving the shard luck stat only appear once [refinement](#refinement-shards) is unlocked.
+6 items improving the shard luck stat only appear once [refinement](#refinement-shards) is unlocked, and the 16 dungeon items are counted once dungeons are unlocked for the first time.
 An item can only be owned once, and the stats of all your items add up.
 
 The CollectQuest window shows how many you have. The `▸` button beside the heading opens a separate window with full list of owned items and what their stats alone add up to.

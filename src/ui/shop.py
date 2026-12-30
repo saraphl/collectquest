@@ -35,7 +35,7 @@ def build_shop_content_widget(
     # Match progress panel: small, even margins; avoid extra left gutter in the dock.
     main_layout.setContentsMargins(6, 5, 6, 5)
 
-    # Header: the shop sign, sized to the title and the gold/Shards lines on its right
+    # Header: the shop sign, with the title and the gold/Shards lines centered on its right
     header_row = QHBoxLayout()
     header_row.setSpacing(8)
     shop_lbl = QLabel()
@@ -54,7 +54,7 @@ def build_shop_content_widget(
     money_col = QVBoxLayout()
     money_col.setSpacing(0)
     title_col.addLayout(money_col)
-    header_row.addWidget(title_box)
+    header_row.addWidget(title_box, 0, Qt.AlignmentFlag.AlignVCenter)
     header_row.addStretch()
     if for_panel and parent is not None and getattr(parent, "isFloating", None) is not None:
         shop_dock_btn = QPushButton("⊞ Dock")
@@ -94,8 +94,8 @@ def build_shop_content_widget(
         add_section_heading(layout, title, owned_ids, pool, for_panel=for_panel)
 
     def _fill_money_lines(money: int, data: dict) -> None:
-        """The header's gold line, and Shards below it once refinement is unlocked; the sign is
-        resized to end with the last line."""
+        """The header's gold line, and Shards below it once refinement is unlocked. The
+        sign is as tall as the title and both lines, even while only gold shows."""
         clear_layout(money_col)
         # Same-size canvases fitted to the art, so both labels start at one x.
         lines = [("currency/gold.png", f"Gold: {money}")]
@@ -104,9 +104,12 @@ def build_shop_content_widget(
         for image, label in lines:
             pm = _icon_pixmap(image, 20, content=18)
             text = QLabel(label)
-            money_col.addWidget(_label_with_pixmap(pm, text) if pm else text)
+            line = _label_with_pixmap(pm, text) if pm else text
+            money_col.addWidget(line)
         title_box.ensurePolished()
         side = title_box.sizeHint().height()
+        if len(lines) == 1:
+            side += line.sizeHint().height()
         sign = _pixmap("ui/shop.png", side)
         if sign:
             shop_lbl.setPixmap(sign)

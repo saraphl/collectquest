@@ -545,6 +545,35 @@ check("a wipe or a prestige keeps the sort", kept["items_sort"] == "name"
       and "items_sort" in storage.PRESERVED_ON_PRESTIGE_KEYS, str(kept["items_sort"]))
 storage.save = lambda data: STATE.update(data)
 
+print("\ndungeon loot stays out of the counts until dungeons unlock")
+XP_15 = next(x for x in range(0, 200_000, 10) if ui_items.dungeon_mod.xp.level_from_total_xp(x) >= 15)
+icons = {}
+for label, state, want in (
+    ("new player", {}, 89),
+    ("just below level 15", {"total_xp": XP_15 - 10}, 89),
+    ("level 15", {"total_xp": XP_15}, 105),
+    ("after a prestige", {"prestige_count": 1}, 105),
+    ("prestiged before prestiges were counted", {"prestige_points_total": 4}, 105),
+    ("a dungeon open below 15", {"last_dungeon": {}}, 105),
+    ("loot already owned", {"owned_collectibles": [loot["id"]]}, 105),
+):
+    STATE.clear()
+    STATE.update(storage._default_state())
+    STATE.update(state)
+    ui_items.show_items_dialog(None, lambda: None)
+    d = DIALOGS[-1]
+    labels = d.findChildren(QtWidgets.QLabel)
+    total = next(l.text() for l in labels if l.text().endswith(f"/{want}") or l.text().startswith("0/"))
+    shown = any(l.text().startswith("Dungeon loot") for l in labels)
+    check(label, total.endswith(f"/{want}") and shown == (want == 105), f"{total}, loot line {shown}")
+    icon = next(l for l in labels if l.pixmap() and not l.pixmap().isNull())
+    text = next(l for l in labels if l.text() == "Items").parentWidget()
+    off = icon.geometry().center().y() - text.geometry().center().y()
+    check("  text centered on the bag", abs(off) <= 1, str(off))
+    icons[label] = icon.pixmap().height()
+    d.close()
+check("the bag is one size with or without the loot line", len(set(icons.values())) == 1, str(icons))
+
 print()
 if FAILS:
     print(f"{len(FAILS)} FAILED: " + ", ".join(dict.fromkeys(FAILS)))

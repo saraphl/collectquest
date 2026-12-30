@@ -601,7 +601,7 @@ def _add_items_section(layout, data: dict, parent, on_refresh, for_panel: bool, 
     """Heading and count; the collection itself is behind [▸], its bonuses in Stats above."""
     bag_row = section_header("ui/items.png", "Items", for_panel)
     owned = data.get("owned_collectibles", [])
-    items_count_lbl = QLabel(f" {len(owned)}/{len(shop_mod.catalog(data))}")
+    items_count_lbl = QLabel(f" {len(owned)}/{len(dungeon_mod.shown_collection(data))}")
     items_count_lbl.setStyleSheet(_MUTED_STAT_STYLE)
     bag_row.addWidget(items_count_lbl)
     if for_panel:
