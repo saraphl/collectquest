@@ -22,7 +22,7 @@ from aqt.qt import (
 from .. import due_baseline, dungeon as dungeon_mod, milestones, prestige as prestige_mod, quests, review_rewards, shop as shop_mod, stats as stats_mod, storage, streak as streak_mod, xp
 from .options import show_options_dialog
 from .assets import _house_pixmap, done_color, equalize_button_widths, section_header, slim_progress_bar, house_image_count, house_index_for_level, next_house_goal_level
-from .constants import _COLLECTQUEST_PANEL_WIDTH, _DIALOG_BUTTON_MIN_WIDTH, _DIALOG_CONTENT_MARGINS, _MUTED_STAT_STYLE, _POPUP_HOUSE_WIDTH, _PROGRESS_ROW_GAP, _PROGRESS_BAR_MIN_WIDTH, _QUEST_BONUS_SEPARATOR_TOP_PAD, _QUEST_BONUS_SEPARATOR_WIDTH, _SEPARATOR_COLOR
+from .constants import _COLLECTQUEST_PANEL_WIDTH, _DETAIL_MUTED, _DIALOG_BUTTON_MIN_WIDTH, _DIALOG_CONTENT_MARGINS, _MUTED_STAT_STYLE, _POPUP_HOUSE_WIDTH, _PROGRESS_ROW_GAP, _PROGRESS_BAR_MIN_WIDTH, _QUEST_BONUS_SEPARATOR_TOP_PAD, _QUEST_BONUS_SEPARATOR_WIDTH, _SEPARATOR_COLOR
 from .deck_name_label import DeckNameLabel, shorten_deck_name
 from .prestige import show_prestige_dialog
 from .statusbar import _streak_display_filled, _streak_squares_widget
@@ -508,12 +508,16 @@ def _reroll_button(data: dict, quest_index: int, col, remaining, on_refresh) -> 
 
 
 def _panel_row_label(name_html: str, prog: int, tgt: int, reward: tuple[int, str]) -> QLabel:
-    """A quest in the narrow side panel: name, count and reward as one text that wraps."""
+    """A quest in the narrow side panel: name, count and reward as one text that wraps. Gray after a
+    green checkmark once finished."""
+    done = prog >= tgt
+    mark = f'<span style="color: {done_color()};">✓</span> ' if done else ""
     # Rich text for the smaller gray reward; non-breaking indent.
     lbl = QLabel(
-        f"&nbsp;&nbsp;{'✓ ' if prog >= tgt else ''}{name_html}: {prog}/{tgt}"
-        f"&nbsp;&nbsp;{_reward_span(*reward)}"
+        f"&nbsp;&nbsp;{mark}{name_html}: {prog}/{tgt}&nbsp;&nbsp;{_reward_span(*reward)}"
     )
+    if done:
+        lbl.setStyleSheet(_DETAIL_MUTED)
     lbl.setTextFormat(Qt.TextFormat.RichText)
     lbl.setWordWrap(True)
     lbl.setMinimumWidth(1)
@@ -607,6 +611,9 @@ def _add_grid_row(
         note_lbl.setStyleSheet(_MUTED_STAT_STYLE)
         grid.addWidget(note_lbl, row, 3)
     if done:
+        # Leaves the eye on what's still to do.
+        name.setStyleSheet(_DETAIL_MUTED)
+        count.setStyleSheet(_DETAIL_MUTED)
         mark = QLabel("✓")
         mark.setStyleSheet(f"color: {done_color()}; font-weight: bold;")
         mark.setAccessibleName("Completed")

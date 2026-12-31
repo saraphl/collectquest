@@ -165,6 +165,8 @@ check("a checkmark for the finished one", texts(d).count("✓"), 1)
 check("the reroll only on the other", len(rerolls), 1)
 green = [assets.done_color() in b.styleSheet() for b in slim_bars(d)]
 check("only its bar is green", green, [True, False, False, False])
+grayed = [lbl.text() for lbl in d.findChildren(QLabel) if lbl.styleSheet() == constants._DETAIL_MUTED]
+check("only its name and count are gray", grayed, ["Review cards from any deck", "96/96"])
 quest_bars = slim_bars(d)[:3]
 check("quest bars are one length", len({(b.x(), b.width()) for b in quest_bars}), 1)
 with_reroll = quest_bars[0].width()
@@ -211,7 +213,10 @@ check("a very long name loses its parents first",
       any('Review "…Core + VN mining": 31/84' in html.unescape(t) for t in rows))
 check("and has the full one on hover", nested in [tip(lbl) for lbl in root.findChildren(QLabel)])
 check("the milestone's new name there too", any("Complete the bonus quest: 2/5" in t for t in rows))
-check("finished in front", any("✓ Review cards from any deck: 96/96" in t for t in rows))
+done_row = next(lbl for lbl in root.findChildren(QLabel) if "any deck: 96/96" in lbl.text())
+check("finished in gray, after a green checkmark",
+      (done_row.styleSheet(), f"color: {assets.done_color()};\">✓</span> Review" in done_row.text()),
+      (constants._DETAIL_MUTED, True))
 
 
 
