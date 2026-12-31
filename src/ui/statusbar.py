@@ -179,7 +179,7 @@ def build_xp_bar_widget(
             # Label rebuilt rather than read from the save, so a renamed deck reads correctly
             # here as well as in the panel.
             quest_tooltip = "Daily quests:\n" + "\n".join(
-                f"  {quests.quest_display_label(q, _quest_col)}: "
+                f"  {quests.quest_row_label(q, _quest_col)}: "
                 f"{q.get('progress', 0)}/{q.get('target', 0)}"
                 for q in daily_quests
             )

@@ -572,17 +572,29 @@ def add_section_heading(
     layout.addWidget(lbl)
 
 
-def slim_progress_bar(value: int, target: int) -> "QProgressBar":
-    """The thin, textless bar of the milestone card and the closed shop."""
+def done_color() -> str:
+    """The green of a finished quest, in the current theme's shade."""
+    from .constants import _DONE_COLORS
+
+    return _DONE_COLORS[1] if night_mode() else _DONE_COLORS[0]
+
+
+def slim_progress_bar(value: int, target: int, done: bool = False) -> "QProgressBar":
+    """The thin, textless bar beside a count: quests, milestones, the closed shop. Green if `done`."""
     from aqt.qt import QProgressBar
-    from .constants import _SLIM_BAR_HEIGHT, _SLIM_BAR_STYLE
+    from .constants import _SEPARATOR_COLOR, _SLIM_BAR_COLOR, _SLIM_BAR_HEIGHT
 
     bar = QProgressBar()
-    bar.setRange(0, max(1, target))
-    bar.setValue(value)
+    target = max(1, target)
+    bar.setRange(0, target)
+    bar.setValue(min(value, target))  # Qt ignores a value past the end
     bar.setTextVisible(False)
     bar.setFixedHeight(_SLIM_BAR_HEIGHT)
-    bar.setStyleSheet(_SLIM_BAR_STYLE)
+    bar.setStyleSheet(
+        f"QProgressBar {{ border: none; background: {_SEPARATOR_COLOR}; border-radius: 3px; }}"
+        f" QProgressBar::chunk {{ background: {done_color() if done else _SLIM_BAR_COLOR};"
+        " border-radius: 3px; }"
+    )
     return bar
 
 

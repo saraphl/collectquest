@@ -5,6 +5,7 @@ import html
 from typing import Any, Callable
 from aqt.qt import (
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPainter,
@@ -13,14 +14,16 @@ from aqt.qt import (
     QProgressBar,
     QPushButton,
     QRectF,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
     Qt,
 )
 from .. import due_baseline, dungeon as dungeon_mod, milestones, prestige as prestige_mod, quests, review_rewards, shop as shop_mod, stats as stats_mod, storage, streak as streak_mod, xp
 from .options import show_options_dialog
-from .assets import _house_pixmap, equalize_button_widths, section_header, house_image_count, house_index_for_level, next_house_goal_level
-from .constants import _COLLECTQUEST_PANEL_WIDTH, _DIALOG_BUTTON_MIN_WIDTH, _DIALOG_CONTENT_MARGINS, _MUTED_STAT_STYLE, _POPUP_PROGRESS_DIALOG_WIDTH, _QUEST_BONUS_SEPARATOR_TOP_PAD, _QUEST_BONUS_SEPARATOR_WIDTH, _SEPARATOR_COLOR
+from .assets import _house_pixmap, done_color, equalize_button_widths, section_header, slim_progress_bar, house_image_count, house_index_for_level, next_house_goal_level
+from .constants import _COLLECTQUEST_PANEL_WIDTH, _DIALOG_BUTTON_MIN_WIDTH, _DIALOG_CONTENT_MARGINS, _MUTED_STAT_STYLE, _POPUP_PROGRESS_DIALOG_WIDTH, _PROGRESS_ROW_GAP, _PROGRESS_BAR_MIN_WIDTH, _QUEST_BONUS_SEPARATOR_TOP_PAD, _QUEST_BONUS_SEPARATOR_WIDTH, _SEPARATOR_COLOR
+from .deck_name_label import DeckNameLabel, shorten_deck_name
 from .prestige import show_prestige_dialog
 from .statusbar import _streak_display_filled, _streak_squares_widget
 from .hover_tip import set_hover_tip
@@ -254,9 +257,10 @@ def _add_dungeon_section(
 
 
 def _add_milestones_section(
-    layout, data: dict, parent, col, for_panel: bool, spacer: int
+    layout, data: dict, parent, col, for_panel: bool, spacer: int, grid: QGridLayout | None = None
 ) -> None:
-    """The panel's Milestones section: header, count, the [▸] button, and the active row."""
+    """The panel's Milestones section: header, count, the [▸] button, and the active row. In the
+    window it goes in the quests' `grid`, so its bar and count line up with theirs."""
     ms_header = section_header("ui/milestones.png", "Milestones", for_panel)
     ms_count_lbl = QLabel(f" {milestones.completed_count(data)}/{milestones.TRACK_LENGTH}")
     ms_count_lbl.setStyleSheet(_MUTED_STAT_STYLE)
@@ -265,26 +269,41 @@ def _add_milestones_section(
         ms_count_lbl.setMinimumWidth(1)
     ms_header.addWidget(_section_open_button(parent, _show_milestones, col))
     ms_header.addStretch()
-    layout.addLayout(ms_header)
 
     ms_entry = milestones.active_entry(data)
+    # Says the objective can't currently be met rather than rescaling it or quietly finishing it.
+    # Derived here, so a level-up that unlocks new items takes the note straight back off.
+    note = ""
+    if ms_entry is not None and milestones.craft_objective_blocked(
+        data, xp.level_from_total_xp(data.get("total_xp", 0))
+    ):
+        note = milestones.CRAFT_BLOCKED_NOTE
+
+    # With every milestone done there's no bar to line up, so it's laid out like any other section.
+    if grid is not None and ms_entry is not None:
+        grid.setRowMinimumHeight(grid.rowCount(), spacer)
+        grid.addLayout(ms_header, grid.rowCount(), 0, 1, -1)
+        _add_grid_row(
+            grid, QLabel(milestones.objective_row_label(ms_entry)),
+            *milestones.active_progress(data, col), note,
+        )
+        return
+
+    layout.addLayout(ms_header)
     if ms_entry is None:
         ms_text = f"  {milestones.ALL_COMPLETE_LABEL}"
     else:
         ms_progress, ms_target = milestones.active_progress(data, col)
-        # No "Next:" prefix — without it the row is structurally identical to a quest row,
-        # "label: progress/target", which is the point of putting it in the same panel.
-        ms_text = f"  {milestones.objective_label(ms_entry)}: {ms_progress}/{ms_target}"
-        # Says the objective cannot currently be met rather than rescaling it or quietly finishing
-        # it. Derived here, so a level-up that unlocks new items takes the note straight back off.
-        if milestones.craft_objective_blocked(data, xp.level_from_total_xp(data.get("total_xp", 0))):
-            ms_text += f"  {milestones.CRAFT_BLOCKED_NOTE}"
+        ms_text = f"  {milestones.objective_row_label(ms_entry)}: {ms_progress}/{ms_target}"
+        if note:
+            ms_text += f"  {note}"
     ms_lbl = QLabel(ms_text)
-    ms_lbl.setWordWrap(True)
+    if ms_entry is None:
+        ms_lbl.setStyleSheet(_MUTED_STAT_STYLE)
     if for_panel:
+        ms_lbl.setWordWrap(True)
         ms_lbl.setMinimumWidth(1)
     layout.addWidget(ms_lbl)
-
     layout.addSpacing(spacer)
 
 
@@ -440,65 +459,96 @@ def _add_house_section(layout, level: int, for_panel: bool, spacer: int) -> None
     layout.addSpacing(spacer if for_panel else 12)
 
 
-def _quest_row(
-    data: dict, owned: list, quest_index: int, q: dict, col, remaining, on_refresh, for_panel: bool
-) -> QWidget:
-    """One daily quest: label, progress and reward, plus the weekly reroll on an unfinished one."""
-    prog = q.get("progress", 0)
-    tgt = q.get("target", 0)
-    # Rebuilt from the deck's current name, so a rename is reflected here immediately.
-    label = quests.quest_display_label(q, col)
-    done = prog >= tgt
-    display_xp, reward_str = (done and _paid_reward(q.get("paid"))) or _quest_reward_preview(
+def _quest_reward(data: dict, owned: list, q: dict) -> tuple[int, str]:
+    """A quest's reward in _quest_reward_preview's form: what it paid once done, else what it will."""
+    done = q.get("progress", 0) >= q.get("target", 0)
+    return (done and _paid_reward(q.get("paid"))) or _quest_reward_preview(
         data,
         owned,
         q.get("reward_xp", 0),
         q.get("reward_gold", review_rewards.GOLD_PER_QUEST_FALLBACK),
         len(quests.quest_gem_colors(q)) * milestones.gem_reward_multiplier(data, from_quest=True),
     )
-    # Rich text for the smaller gray reward; non-breaking indent, and the deck name is escaped.
-    qtext = (
-        f"&nbsp;&nbsp;{'✓ ' if done else ''}{html.escape(label)}: {prog}/{tgt}"
-        f"&nbsp;&nbsp;{_reward_span(display_xp, reward_str)}"
+
+
+def _bonus_reward(data: dict, owned: list, col) -> tuple[int, str]:
+    """The clear-the-day bonus's reward, through the quests' own helper so it promises what it pays."""
+    today = streak_mod.today_str(col)
+    paid = data.get("cleared_bonus_paid") or {}
+    paid_today = data.get("cleared_bonus_date") == today == paid.get("date")
+    return (paid_today and _paid_reward(paid)) or _quest_reward_preview(
+        data,
+        owned,
+        review_rewards.cleared_bonus_xp_base(data),
+        review_rewards.cleared_bonus_gold_base(data),
+        len(review_rewards.cleared_bonus_gem_colors(data, today))
+        * milestones.gem_reward_multiplier(data, from_quest=True),
     )
-    ql = QLabel(qtext)
-    ql.setTextFormat(Qt.TextFormat.RichText)
-    # Wrapped rather than clipped: a long deck plus a big target and reward can outrun the panel.
-    ql.setWordWrap(True)
-    if for_panel:
-        ql.setMinimumWidth(1)
-    if done or not milestones.quest_reroll_available(data, col):
+
+
+def _reroll_button_width(widget: QWidget) -> int:
+    return widget.fontMetrics().horizontalAdvance("⟳") + 18
+
+
+def _reroll_button(data: dict, quest_index: int, col, remaining, on_refresh) -> QPushButton:
+    """The weekly reroll of one unfinished quest."""
+    btn = QPushButton("⟳")
+    btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+    btn.setStyleSheet("QPushButton { padding: 0px 6px; min-width: 0; }")
+    btn.setFixedWidth(_reroll_button_width(btn))
+    # One text line tall, so the row keeps its height once the reroll is spent and the button goes.
+    btn.setFixedHeight(QLabel("x").sizeHint().height())
+    blocked = quests.reroll_block_reason(data, quest_index, col, remaining)
+    btn.setEnabled(blocked is None)
+    set_hover_tip(btn, blocked or "Swap this quest for a different one. Once a week.")
+    btn.clicked.connect(
+        lambda checked=False, idx=quest_index: _reroll_quest_clicked(idx, on_refresh)
+    )
+    return btn
+
+
+def _panel_row_label(name_html: str, prog: int, tgt: int, reward: tuple[int, str]) -> QLabel:
+    """A quest in the narrow side panel: name, count and reward as one text that wraps."""
+    # Rich text for the smaller gray reward; non-breaking indent.
+    lbl = QLabel(
+        f"&nbsp;&nbsp;{'✓ ' if prog >= tgt else ''}{name_html}: {prog}/{tgt}"
+        f"&nbsp;&nbsp;{_reward_span(*reward)}"
+    )
+    lbl.setTextFormat(Qt.TextFormat.RichText)
+    lbl.setWordWrap(True)
+    lbl.setMinimumWidth(1)
+    return lbl
+
+
+def _panel_quest_row(
+    data: dict, owned: list, quest_index: int, q: dict, col, remaining, on_refresh
+) -> QWidget:
+    """One daily quest in the side panel, plus the weekly reroll on an unfinished one."""
+    prog, tgt = q.get("progress", 0), q.get("target", 0)
+    name, deck = quests.quest_row_label(q, col), quests.quest_deck_name(q, col)
+    if deck:
+        # By length, not width: these rows wrap.
+        shown = shorten_deck_name(deck, lambda form: len(form) <= due_baseline.DECK_NAME_MAX)
+        name = f'Review "{shown}"'
+    ql = _panel_row_label(html.escape(name), prog, tgt, _quest_reward(data, owned, q))
+    if deck and shown != deck:
+        set_hover_tip(ql, deck)
+    if prog >= tgt or not milestones.quest_reroll_available(data, col):
         return ql
     row_w = QWidget()
     row_l = QHBoxLayout(row_w)
     row_l.setContentsMargins(0, 0, 0, 0)
     row_l.setSpacing(4)
     row_l.addWidget(ql, 1)
-    reroll_btn = QPushButton("⟳")
-    reroll_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-    reroll_btn.setStyleSheet("QPushButton { padding: 0px 6px; min-width: 0; }")
-    reroll_btn.setFixedWidth(reroll_btn.fontMetrics().horizontalAdvance("⟳") + 18)
-    # One text line tall, so the row keeps its height once the reroll is spent and the button goes.
-    reroll_btn.setFixedHeight(QLabel("x", font=ql.font()).sizeHint().height())
-    blocked = quests.reroll_block_reason(data, quest_index, col, remaining)
-    reroll_btn.setEnabled(blocked is None)
-    set_hover_tip(reroll_btn, blocked or "Swap this quest for a different one. Once a week.")
-    reroll_btn.clicked.connect(
-        lambda checked=False, idx=quest_index: _reroll_quest_clicked(idx, on_refresh)
+    row_l.addWidget(
+        _reroll_button(data, quest_index, col, remaining, on_refresh), 0, Qt.AlignmentFlag.AlignTop
     )
-    row_l.addWidget(reroll_btn, 0, Qt.AlignmentFlag.AlignTop)
-    if for_panel:
-        row_w.setMinimumWidth(1)
+    row_w.setMinimumWidth(1)
     return row_w
 
 
-def _add_cleared_bonus_row(container_layout, container: QWidget, data: dict, owned: list, col, for_panel: bool) -> None:
-    """Clear-the-day bonus below a rule: cards finished today out of the baseline. Hidden, not 0/0,
-    when unmeasured or nothing was due."""
-    cleared = review_rewards.cleared_bonus_display(data, col)
-    if not cleared:
-        return
-    done_n, total_n = cleared
+def _panel_bonus_row(container_layout, container: QWidget, done_n: int, total_n: int, reward) -> None:
+    """The side panel's clear-the-day bonus, below a rule."""
     # A few pixels on top even out the gaps, as the label above carries descender space.
     container_layout.addSpacing(_QUEST_BONUS_SEPARATOR_TOP_PAD)
     bonus_sep = QFrame()
@@ -511,69 +561,129 @@ def _add_cleared_bonus_row(container_layout, container: QWidget, data: dict, own
     )
     # Maximum, not fixed, so the dock can still narrow.
     bonus_sep.setMaximumWidth(_QUEST_BONUS_SEPARATOR_WIDTH)
-    if for_panel:
-        bonus_sep.setMinimumWidth(1)
+    bonus_sep.setMinimumWidth(1)
     container_layout.addWidget(bonus_sep)
-
-    # Same helper as the quest rows, so it promises what the quest will actually pay.
-    today = streak_mod.today_str(col)
-    paid = data.get("cleared_bonus_paid") or {}
-    paid_today = data.get("cleared_bonus_date") == today == paid.get("date")
-    display_bonus_xp, bonus_reward_str = (
-        paid_today and _paid_reward(paid)
-    ) or _quest_reward_preview(
-        data,
-        owned,
-        review_rewards.cleared_bonus_xp_base(data),
-        review_rewards.cleared_bonus_gold_base(data),
-        len(review_rewards.cleared_bonus_gem_colors(data, today))
-        * milestones.gem_reward_multiplier(data, from_quest=True),
-    )
-    bonus_text = (
-        f"&nbsp;&nbsp;{'✓ ' if done_n >= total_n else ''}<b>Bonus:</b> "
-        f"{review_rewards.CLEARED_BONUS_LABEL}: {done_n}/{total_n}&nbsp;&nbsp;"
-        f"{_reward_span(display_bonus_xp, bonus_reward_str)}"
-    )
-    bl = QLabel(bonus_text)
-    bl.setTextFormat(Qt.TextFormat.RichText)
-    bl.setWordWrap(True)
-    if for_panel:
-        bl.setMinimumWidth(1)
-    container_layout.addWidget(bl)
+    container_layout.addWidget(_panel_row_label(_BONUS_NAME_HTML, done_n, total_n, reward))
 
 
-def _add_quests_section(layout, data: dict, col, on_refresh, for_panel: bool, spacer: int) -> None:
+_BONUS_NAME_HTML = f"<b>Bonus:</b> {review_rewards.CLEARED_BONUS_LABEL}"
+
+
+def _progress_grid(parent: QWidget) -> QGridLayout:
+    """The window's quest and milestone rows: name, bar, count, reward, then the reroll button or a
+    checkmark."""
+    grid = QGridLayout(parent)
+    grid.setContentsMargins(0, 0, 0, 0)
+    grid.setHorizontalSpacing(_PROGRESS_ROW_GAP)
+    grid.setVerticalSpacing(4)
+    grid.setColumnStretch(1, 1)
+    # Held even when empty, so the bars keep their length once the reroll is spent.
+    grid.setColumnMinimumWidth(4, _reroll_button_width(parent))
+    return grid
+
+
+def _add_grid_row(
+    grid: QGridLayout, name: QLabel, prog: int, tgt: int, note: str, done: bool = False,
+    reroll: QPushButton | None = None,
+) -> None:
+    """One row, with `note` (a quest's reward) in small gray text after the count. `done` is for
+    quests alone: a completed milestone gives way to the next one."""
+    row = grid.rowCount()
+    # Indented like every line under a heading; the headings share this grid, so it's not a margin.
+    name_cell = QHBoxLayout()
+    name_cell.setContentsMargins(name.fontMetrics().horizontalAdvance("  "), 0, 0, 0)
+    name_cell.addWidget(name)
+    grid.addLayout(name_cell, row, 0)
+    bar = slim_progress_bar(prog, tgt, done)
+    # No width of its own to ask for, so names get the room first and bars what is left.
+    bar.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+    bar.setMinimumWidth(_PROGRESS_BAR_MIN_WIDTH)
+    grid.addWidget(bar, row, 1)
+    count = QLabel(f"{prog}/{tgt}")
+    count.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+    grid.addWidget(count, row, 2)
+    if note:
+        note_lbl = QLabel(note)
+        note_lbl.setStyleSheet(_MUTED_STAT_STYLE)
+        grid.addWidget(note_lbl, row, 3)
+    if done:
+        mark = QLabel("✓")
+        mark.setStyleSheet(f"color: {done_color()}; font-weight: bold;")
+        mark.setAccessibleName("Completed")
+        grid.addWidget(mark, row, 4, Qt.AlignmentFlag.AlignCenter)
+    elif reroll is not None:
+        grid.addWidget(reroll, row, 4)
+
+
+def _reward_note(reward: tuple[int, str]) -> str:
+    display_xp, rest = reward
+    return f"+{display_xp} XP, {rest}"
+
+
+def _quest_name_label(q: dict, col) -> QLabel:
+    deck = quests.quest_deck_name(q, col)
+    if deck:
+        return DeckNameLabel('Review "', deck, '"')
+    return QLabel(quests.quest_row_label(q, col))
+
+
+def _add_quests_section(
+    layout, data: dict, col, on_refresh, for_panel: bool, spacer: int
+) -> QGridLayout | None:
+    """The day's quests. Returns the window's grid for the milestone to join, None in the panel."""
     daily_header = section_header("ui/daily_quests.png", "Daily quests", for_panel)
     daily_header.addStretch()
     layout.addLayout(daily_header)
     owned = data.get("owned_collectibles", [])
-    quests_container = QWidget()
-    quests_container_layout = QVBoxLayout(quests_container)
-    quests_container_layout.setContentsMargins(0, 0, 0, 0)
-    quests_container_layout.setSpacing(2 if for_panel else 4)
+    container = QWidget()
+    if for_panel:
+        rows = QVBoxLayout(container)
+        rows.setContentsMargins(0, 0, 0, 0)
+        rows.setSpacing(2)
+        container.setMinimumWidth(1)
+    else:
+        rows = _progress_grid(container)
     # Measured once for every row's reroll button, and only when one will be shown.
     daily = data.get("daily_quests", [])
     unfinished = any(q.get("progress", 0) < q.get("target", 0) for q in daily)
+    can_reroll = unfinished and milestones.quest_reroll_available(data, col)
     remaining = (
-        due_baseline.remaining_today(col, quests.excluded_today(data, col))
-        if unfinished and milestones.quest_reroll_available(data, col)
-        else None
+        due_baseline.remaining_today(col, quests.excluded_today(data, col)) if can_reroll else None
     )
     # Enumerated before sorting, so the reroll button still gets the quest's real index.
     for quest_index, q in sorted(
-        enumerate(data.get("daily_quests", [])), key=lambda pair: quests.quest_display_order(pair[1])
+        enumerate(daily), key=lambda pair: quests.quest_display_order(pair[1])
     ):
         # A deleted deck's quest can never complete; it stays in state, as undo indexes into it.
         if quests.deck_quest_is_orphaned(q, col):
             continue
-        quests_container_layout.addWidget(
-            _quest_row(data, owned, quest_index, q, col, remaining, on_refresh, for_panel)
+        if for_panel:
+            rows.addWidget(_panel_quest_row(data, owned, quest_index, q, col, remaining, on_refresh))
+            continue
+        prog, tgt = q.get("progress", 0), q.get("target", 0)
+        reroll = (
+            _reroll_button(data, quest_index, col, remaining, on_refresh)
+            if can_reroll and prog < tgt else None
         )
-    _add_cleared_bonus_row(quests_container_layout, quests_container, data, owned, col, for_panel)
-    if for_panel:
-        quests_container.setMinimumWidth(1)
-    layout.addWidget(quests_container)
+        _add_grid_row(
+            rows, _quest_name_label(q, col), prog, tgt,
+            _reward_note(_quest_reward(data, owned, q)), prog >= tgt, reroll,
+        )
+    # Cards finished today out of the baseline. Hidden, not 0/0, when unmeasured or nothing was due.
+    cleared = review_rewards.cleared_bonus_display(data, col)
+    if cleared:
+        reward = _bonus_reward(data, owned, col)
+        if for_panel:
+            _panel_bonus_row(rows, container, *cleared, reward)
+        else:
+            done_n, total_n = cleared
+            _add_grid_row(
+                rows, QLabel(_BONUS_NAME_HTML), done_n, total_n, _reward_note(reward),
+                done_n >= total_n,
+            )
+    layout.addWidget(container)
     layout.addSpacing(spacer)
+    return None if for_panel else rows
 
 
 def _add_stats_section(layout, data: dict, parent, col, for_panel: bool, spacer: int) -> None:
@@ -674,9 +784,9 @@ def build_progress_content_widget(
     _add_level_section(layout, data, for_panel, spacer)
     _add_streak_section(layout, data, col, for_panel, spacer)
     _add_house_section(layout, lev, for_panel, spacer)
-    _add_quests_section(layout, data, col, on_refresh, for_panel, spacer)
+    grid = _add_quests_section(layout, data, col, on_refresh, for_panel, spacer)
     if milestones.is_unlocked(data):
-        _add_milestones_section(layout, data, parent, col, for_panel, spacer)
+        _add_milestones_section(layout, data, parent, col, for_panel, spacer, grid)
     # After the streak section, which recharges the accumulator these totals read.
     _add_stats_section(layout, data, parent, col, for_panel, spacer)
     _add_items_section(layout, data, parent, on_refresh, for_panel, spacer)

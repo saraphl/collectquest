@@ -48,16 +48,21 @@ _INVISIBLE = "​‌‍⁠﻿"
 # Deck names long enough to dominate a quest line are cut to this, with an ellipsis appended. Anki
 # puts no limit on deck names, and a quest label is one line among several in a narrow panel.
 _DECK_NAME_ELLIPSIS = "..."
-_DECK_NAME_MAX = 35
+DECK_NAME_MAX = 35
 # Derived so the cut plus the ellipsis always lands inside the budget.
-_DECK_NAME_TRUNCATED_TO = _DECK_NAME_MAX - len(_DECK_NAME_ELLIPSIS)
+_DECK_NAME_TRUNCATED_TO = DECK_NAME_MAX - len(_DECK_NAME_ELLIPSIS)
+
+
+def clean_deck_name(name: str) -> str:
+    """Deck name without its invisible sort-order characters."""
+    return (name or "").strip().strip(_INVISIBLE).strip()
 
 
 def display_deck_name(name: str) -> str:
     """Deck name as shown to the player: invisible sort-order characters removed, quoted, and
-    truncated past _DECK_NAME_MAX so a long name can't overflow the panel."""
-    cleaned = (name or "").strip().strip(_INVISIBLE).strip()
-    if len(cleaned) > _DECK_NAME_MAX:
+    truncated past DECK_NAME_MAX so a long name can't overflow the panel."""
+    cleaned = clean_deck_name(name)
+    if len(cleaned) > DECK_NAME_MAX:
         cleaned = cleaned[:_DECK_NAME_TRUNCATED_TO] + _DECK_NAME_ELLIPSIS
     return f'"{cleaned}"'
 

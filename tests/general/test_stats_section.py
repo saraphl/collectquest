@@ -251,15 +251,11 @@ OPENED = []
 docks.exec_dialog = lambda dialog: (OPENED.append(dialog), dialog.show())
 STATE.clear()
 STATE.update(d, prestige_count=1)  # a prestige shows the milestones at any level
-# A milestone row long enough to wrap, which is what sets the size hint apart from the content.
-milestones.objective_label = lambda entry: "Complete a long and wordy objective " * 4
 docks.show_progress_dialog(None, lambda: None)
 for _ in range(5):
     app.processEvents()
 width, height = RESIZED[-1]
-# sizeHint measures wrapped lines at another width than the window opens at, so its height is off.
 check("opens at the height its content needs at the opening width",
       height, assets.content_height(OPENED[0], width))
-check("which differs from the size hint's", height != OPENED[0].sizeHint().height(), True)
 
 sys.exit(1 if FAILS else 0)

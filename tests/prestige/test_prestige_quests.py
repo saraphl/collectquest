@@ -185,11 +185,10 @@ check("bonus record", state.get("cleared_bonus_paid"),
 
 
 def bonus_row_text(data):
-    """The bonus row's label, drawn with the day's progress stubbed to cleared."""
-    review_rewards.cleared_bonus_display = lambda d, c: (150, 150)
+    """The side panel's bonus row, drawn as cleared."""
     box = QtWidgets.QWidget()
     lay = QtWidgets.QVBoxLayout(box)
-    progress._add_cleared_bonus_row(lay, box, data, [], COL, True)
+    progress._panel_bonus_row(lay, box, 150, 150, progress._bonus_reward(data, [], COL))
     labels = box.findChildren(QtWidgets.QLabel)
     return labels[-1].text() if labels else ""
 

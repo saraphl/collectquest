@@ -365,6 +365,24 @@ def objective_label(entry: dict[str, Any]) -> str:
     return ""
 
 
+# Names for rows with the progress count beside them, as the quests' are.
+_ROW_LABELS = {
+    OBJ_STREAK: "Build a new streak",
+    OBJ_BONUS_QUEST: "Complete the bonus quest",
+    OBJ_BOTH_QUESTS: "Complete both daily quests",
+    OBJ_CRAFT: "Craft items",
+    OBJ_PRESTIGE: "Start over via prestige",
+    OBJ_LOOT: "Loot items from dungeons",
+    OBJ_SUPERIOR: "Refine items to Superior",
+    OBJ_SCRAMBLE: "Scramble your gems",
+}
+
+
+def objective_row_label(entry: dict[str, Any]) -> str:
+    """objective_label without the target, for rows that show the count too."""
+    return _ROW_LABELS.get(entry["objective"]) or objective_label(entry)
+
+
 # --- State ---------------------------------------------------------------------------------------
 
 

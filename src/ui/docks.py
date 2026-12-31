@@ -18,7 +18,7 @@ from aqt.qt import (
     Qt,
 )
 from .. import shop as shop_mod, storage, streak as streak_mod
-from .constants import _COLLECTQUEST_PANEL_EXPAND_WIDTH, _COLLECTQUEST_PANEL_MIN_WIDTH, _COLLECTQUEST_PANEL_WIDTH, _FLOAT_HEIGHT_SAVE_OFFSET, _POPUP_MAX_WIDTH, _POPUP_PROGRESS_DIALOG_WIDTH, _SHOP_PANEL_WIDTH
+from .constants import _COLLECTQUEST_PANEL_EXPAND_WIDTH, _COLLECTQUEST_PANEL_MIN_WIDTH, _COLLECTQUEST_PANEL_WIDTH, _FLOAT_HEIGHT_SAVE_OFFSET, _POPUP_PROGRESS_DIALOG_OPEN_WIDTH, _POPUP_PROGRESS_DIALOG_WIDTH, _SHOP_PANEL_WIDTH
 from .assets import content_height, exec_dialog, refit_dialog
 from .progress import build_progress_content_widget
 from .shop import build_shop_content_widget, show_shop_dialog
@@ -63,7 +63,7 @@ def show_progress_dialog(
     d = QDialog(parent)
     d.setWindowTitle("CollectQuest — Progress")
     d.setMinimumWidth(_POPUP_PROGRESS_DIALOG_WIDTH)
-    d.setMaximumWidth(_POPUP_MAX_WIDTH)
+    d.setMaximumWidth(_POPUP_PROGRESS_DIALOG_OPEN_WIDTH)
     layout = QVBoxLayout(d)
     content: QWidget | None = None  # the one live child, replaced wholesale by rebuild()
     closed = False
@@ -111,13 +111,19 @@ def show_progress_dialog(
     # Open at the maximum width the dialog allows, so quest lines are readable without the user
     # having to drag it wider every time. Height follows content; the dialog stays resizable.
     def _set_initial_size() -> None:
+        # The rows don't wrap, so the window can't get narrower than they are, and opens wider if they
+        # need it, e.g. with a large font.
+        needed = d.minimumSizeHint().width()
+        d.setMinimumWidth(max(_POPUP_PROGRESS_DIALOG_WIDTH, needed))
+        width = max(_POPUP_PROGRESS_DIALOG_OPEN_WIDTH, needed)
+        d.setMaximumWidth(width)
         # At the width it opens at: sizeHint's is for a narrower window, where more lines wrap.
-        h = content_height(d, _POPUP_MAX_WIDTH) or 520
+        h = content_height(d, width) or 520
         # Clamp to the screen rather than a fixed 600px: the items list asks for enough height to
         # show three whole rows, and a flat cap clipped the third one on a normal display.
         screen = d.screen() or QApplication.primaryScreen()
         max_h = int(screen.availableGeometry().height() * 0.9) if screen else 900
-        d.resize(_POPUP_MAX_WIDTH, min(h, max_h))
+        d.resize(width, min(h, max_h))
     QTimer.singleShot(0, _set_initial_size)
     exec_dialog(d)
 def _dock_widget_features_default():

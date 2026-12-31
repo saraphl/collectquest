@@ -9,6 +9,8 @@ _ATTENTION_COLOR_LIGHT = "#b45309"
 
 # Item quality title colors, (light, dark) per tier; each above 4.5:1 on its theme's backgrounds.
 _QUALITY_COLORS = {1: ("#1b7a30", "#5cd65c"), 2: ("#7b3fbf", "#b98cff")}
+# A finished quest's bar and checkmark, (light, dark).
+_DONE_COLORS = _QUALITY_COLORS[1]
 
 # The slim frame around a Dungeon pathway and the prestige window's sections; two overlays, one
 # per theme.
@@ -32,10 +34,10 @@ _STREAK_GAP = 8  # space between the streak squares and the centered group
 # Thin divider lines, readable on both themes.
 _SEPARATOR_COLOR = "rgba(128,128,128,0.35)"
 _SLIM_BAR_HEIGHT = 6
-_SLIM_BAR_STYLE = (
-    f"QProgressBar {{ border: none; background: {_SEPARATOR_COLOR}; border-radius: 3px; }}"
-    " QProgressBar::chunk { background: #4a90d9; border-radius: 3px; }"
-)
+_SLIM_BAR_COLOR = "#4a90d9"
+# In the CollectQuest window, where the bars take what the names leave over.
+_PROGRESS_BAR_MIN_WIDTH = 40
+_PROGRESS_ROW_GAP = 8
 
 _QUEST_BONUS_SEPARATOR_WIDTH = 180
 
@@ -46,6 +48,8 @@ _COLLECTQUEST_PANEL_WIDTH = 280
 _COLLECTQUEST_PANEL_MIN_WIDTH = 200  # minimum dock width; content uses setMinimumWidth(1) so dock can shrink to this
 
 _POPUP_PROGRESS_DIALOG_WIDTH = 260
+# Width the CollectQuest window opens at: room for a quest's name, bar, count and reward on one line.
+_POPUP_PROGRESS_DIALOG_OPEN_WIDTH = 480
 
 _POPUP_SHOP_DIALOG_WIDTH = 280
 # Width the shop dialog opens at, set explicitly so a long item effect line can't widen it.

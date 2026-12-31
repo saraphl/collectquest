@@ -559,6 +559,29 @@ def quest_display_label(q: dict[str, Any], col: Any = None) -> str:
     return f"Review {q.get('target', 0)} cards from {due_baseline.display_deck_name(name)}"
 
 
+# Names for rows with the progress count beside them, which already gives the target.
+_ROW_LABELS = {
+    QUEST_KIND_TOTAL_REVIEWS: "Review cards from any deck",
+    QUEST_KIND_CORRECT_REVIEWS: "Get answers correct",
+    QUEST_KIND_NEW_CARDS: "Study new cards",
+}
+
+
+def quest_deck_name(q: dict[str, Any], col: Any = None) -> str | None:
+    """A deck quest's deck by its current full name, or None for any other quest."""
+    if q.get("id") != QUEST_KIND_DECK_REVIEWS:
+        return None
+    return due_baseline.clean_deck_name(_resolve_quest_deck(q, col) or "") or None
+
+
+def quest_row_label(q: dict[str, Any], col: Any = None) -> str:
+    """quest_display_label without the target, for rows that show the count too."""
+    name = quest_deck_name(q, col)
+    if name:
+        return f"Review {due_baseline.display_deck_name(name)}"
+    return _ROW_LABELS.get(q.get("id"), q.get("label", "?"))
+
+
 def on_review(
     state: dict[str, Any],
     ease: int,
