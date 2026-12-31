@@ -1,12 +1,13 @@
 """The dungeon window: where you are in a dungeon, what you have taken, and the auto-pick setting."""
 from __future__ import annotations
 
-import html
+import math
 from typing import Any, Callable
 
 from aqt.qt import (
     QAbstractItemView,
     QCheckBox,
+    QColor,
     QDialog,
     QHBoxLayout,
     QImage,
@@ -14,10 +15,11 @@ from aqt.qt import (
     QListWidget,
     QListWidgetItem,
     QPainter,
+    QPen,
     QPixmap,
+    QPointF,
     QPushButton,
     QRadioButton,
-    QScrollArea,
     QTimer,
     QVBoxLayout,
     QWidget,
@@ -26,8 +28,8 @@ from aqt.qt import (
 
 from .. import dungeon as dungeon_mod, milestones, review_rewards, shop as shop_mod, storage
 from .assets import (
-    _icon_pixmap, add_detail_window_close_row, add_item_row, bordered_frame, equalize_button_widths,
-    exec_dialog, gem_counts_row_widget, item_boost_label, load_save,
+    _icon_pixmap, add_detail_window_close_row, add_detail_window_header, add_item_row, bordered_frame,
+    equalize_button_widths, exec_dialog, gem_counts_row_widget, item_boost_label, load_save, night_mode,
 )
 from .constants import (
     _DETAIL_MUTED,
@@ -35,6 +37,7 @@ from .constants import (
     _BOX_BORDER_PX,
     _MUTED_STAT_STYLE,
 )
+from .hover_tip import set_hover_tip
 
 # The window's own icon, at the size the milestones window heads itself with. dungeon.png is
 # 82x78 and would be upscaled here; this one has the headroom.
@@ -43,6 +46,8 @@ _HEADER_ICON_PX = 96
 # Between dungeons the header icon is drawn gray at this opacity, so it can't pass for an open one.
 _DORMANT_ICON_OPACITY = 0.55
 _TREASURE_ICON = "dungeon/treasure_chest.png"
+# As big as the closed shop's sign.
+_TREASURE_ICON_PX = 82
 _SCRAMBLER_ICON = "dungeon/gem_scrambler.png"
 _PATH_ICON_PX = 40
 # Between the pathway cells. Tight enough that three fixed-width cells do not read as three
@@ -57,12 +62,23 @@ _WIDEST_PATH_LABELS = ("Unknown item", "000g + 00 gems")
 # layout.
 _MIN_WIDTH = 360
 # Between the rows. The 6px Qt default read as a gap between separate things rather than as one
-# block of related lines, which is what the loot summary and the numbered pathways are.
+# block of related lines, which is what the loot summary is.
 _ROW_SPACING = 4
-# The numbered pathways are one list, not a stack of separate lines, and read as a block at this.
+# Between the lines of a bonus block.
 _LIST_ROW_SPACING = 1
 # Above a headed block, so it reads as its own group rather than as more lines of what precedes it.
 _BLOCK_LEAD = 6
+# The pathways taken zigzag, so eight steps stay narrow: every other one sits _TRAIL_DROP lower, its
+# icon between its neighbors' captions.
+_TRAIL_ICON_PX = 32
+_TRAIL_ITEM_PX = 22
+_TRAIL_PITCH = 52
+_TRAIL_DROP = 32
+_TRAIL_CAPTION_GAP = 2
+# Between an arrow's end and the nearest part of the icon's art, not of its square canvas.
+_TRAIL_ARROW_GAP = 6
+_TRAIL_ARROW_HEAD = 5
+_TRAIL_ARROW_COLOR = "#888"
 # Heads each bonus block. Worded as the items in shop.py word the same effect, so the window and
 # the item that feeds it name one stat rather than two.
 _BONUS_HEADERS = {
@@ -71,11 +87,6 @@ _BONUS_HEADERS = {
 }
 # Tall enough for every row without a scrollbar (five, or six with Shards), short enough not to
 # dominate a small dialog.
-# Item rows the treasure room and the last dungeon show before the rest scroll, sized so the most a
-# dungeon can pay still fits a 768px screen (tests/general/test_window_heights.py).
-_TREASURE_ITEM_ROWS = 6
-# Between the scrolled rows and the scrollbar.
-_SCROLL_GAP = 8
 _ORDER_LIST_ROW_PX = 24
 _ORDER_LIST_FRAME_PX = 10
 # The catch-up prompt's buttons are dead this long too, for the same reason as the path buttons
@@ -212,9 +223,8 @@ def _add_loot(
     items: list[tuple[str, int, str]],
 ) -> None:
     """"Total loot: 26g, 5 gems, 2 shards, unique item", plus each (item, quality, note) of `items`
-    on its own row beneath (named there, not twice), under what Item mastery raises them by. Past
-    _TREASURE_ITEM_ROWS they scroll in a box."""
-    boost, visible = shop_mod.item_stat_boost(data), _TREASURE_ITEM_ROWS
+    on its own row beneath (named there, not twice), under what Item mastery raises them by."""
+    boost = shop_mod.item_stat_boost(data)
     items = [entry for entry in items if entry[0]]
     parts = []
     if gold:
@@ -230,29 +240,11 @@ def _add_loot(
     boost_lbl = item_boost_label(data) if rows else None
     if boost_lbl is not None:
         layout.addWidget(boost_lbl)
-    if len(rows) <= visible:
-        for c, quality, note in rows:
-            add_item_row(layout, c, quality, note, boost)
-        return
-    # As the Items window's list: no frame, a vertical bar only, `visible` rows tall.
-    holder = QWidget()
-    inner = QVBoxLayout(holder)
-    inner.setContentsMargins(0, 0, _SCROLL_GAP, 0)
-    inner.setSpacing(layout.spacing())
     for c, quality, note in rows:
-        add_item_row(inner, c, quality, note, boost)
-    holder.ensurePolished()  # so the rows are measured in the fonts they're drawn in
-    shown = [inner.itemAt(i).layout().sizeHint().height() for i in range(visible)]
-    scroll = QScrollArea()
-    scroll.setWidgetResizable(True)
-    scroll.setFrameShape(QScrollArea.Shape.NoFrame)
-    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-    scroll.setWidget(holder)
-    scroll.setFixedHeight(sum(shown) + inner.spacing() * (visible - 1))
-    layout.addWidget(scroll)
+        add_item_row(layout, c, quality, note, boost)
 
 
-def _add_block(layout: QVBoxLayout, header: str, rows: list[str], style: str = _DETAIL_MUTED) -> None:
+def _add_block(layout: QVBoxLayout, header: str, rows: list[str]) -> None:
     """A header with its own indented rows under it. The rows never wrap, since each is one
     measurement."""
     layout.addSpacing(_BLOCK_LEAD)
@@ -262,7 +254,7 @@ def _add_block(layout: QVBoxLayout, header: str, rows: list[str], style: str = _
     box.setSpacing(_LIST_ROW_SPACING)
     for text in rows:
         lbl = QLabel(text)
-        lbl.setStyleSheet(style)
+        lbl.setStyleSheet(_DETAIL_MUTED)
         box.addWidget(lbl)
     layout.addLayout(box)
 
@@ -292,32 +284,146 @@ def _add_bonus_lines(
     _add_block(layout, _BONUS_HEADERS[kind], rows)
 
 
-def _add_pathway_list(
+def _brightened(pm: QPixmap) -> QPixmap:
+    """`pm` at twice the brightness."""
+    out = QPixmap(pm)
+    painter = QPainter(out)
+    try:
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
+        painter.drawPixmap(0, 0, pm)
+    finally:
+        painter.end()
+    return out
+
+
+class _TrailStep(QWidget):
+    """One step of the trail: its icon, and under it what it gave (text, or an item's icon)."""
+
+    def __init__(self, image: str, caption: str = "", item: str = "", tip: str = "") -> None:
+        super().__init__()
+        self.caption = caption
+        col = QVBoxLayout(self)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(_TRAIL_CAPTION_GAP)
+        pm = _icon_pixmap(image, _TRAIL_ICON_PX, content=_TRAIL_ICON_PX)
+        if pm and image == dungeon_mod.PATH_ICONS[dungeon_mod.PATH_UNMARKED] and night_mode():
+            pm = _brightened(pm)  # near-black, so lost on a dark window at this size
+        icon = QLabel()
+        icon.setFixedHeight(_TRAIL_ICON_PX)
+        if pm:
+            icon.setPixmap(pm)
+        self._art = pm.toImage() if pm else None
+        below = QLabel(caption)
+        below.setStyleSheet(_MUTED_STAT_STYLE)
+        item_pm = _icon_pixmap(item, _TRAIL_ITEM_PX, content=_TRAIL_ITEM_PX) if item else None
+        if item_pm:
+            below.setPixmap(item_pm)
+        for lbl in (icon, below) if caption or item_pm else (icon,):
+            lbl.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+            col.addWidget(lbl)
+        if tip:
+            set_hover_tip(self, tip)
+
+    def clearance(self, angle: float) -> float:
+        """How far from the icon's center, toward `angle`, an arrow's end is _TRAIL_ARROW_GAP clear of
+        the art."""
+        far = 0.0
+        if self._art is None:
+            return far
+        half, cos, sin = _TRAIL_ICON_PX / 2, math.cos(angle), math.sin(angle)
+        for py in range(self._art.height()):
+            for px in range(self._art.width()):
+                x, y = px + 0.5 - half, py + 0.5 - half
+                aside = y * cos - x * sin
+                if abs(aside) < _TRAIL_ARROW_GAP and self._art.pixelColor(px, py).alpha() > 60:
+                    far = max(far, x * cos + y * sin + math.sqrt(_TRAIL_ARROW_GAP ** 2 - aside ** 2))
+        return far
+
+
+class _Trail(QWidget):
+    """The steps in a left-to-right zigzag, an arrow from each to the next."""
+
+    def __init__(self, steps: list[_TrailStep]) -> None:
+        super().__init__()
+        self.steps = steps
+        centers: list[tuple[int, int]] = []
+        right = bottom = 0
+        for i, step in enumerate(steps):
+            step.setParent(self)
+            step.ensurePolished()
+            size = step.sizeHint()
+            if i == 0:
+                left = max(_TRAIL_PITCH, size.width()) // 2
+            x, top = left + i * _TRAIL_PITCH, _TRAIL_DROP * (i % 2)
+            step.setGeometry(x - size.width() // 2, top, size.width(), size.height())
+            centers.append((x, top + _TRAIL_ICON_PX // 2))
+            right = max(right, x + size.width() // 2 + 1)
+            bottom = max(bottom, top + size.height())
+        self.setFixedSize(right, bottom)
+        # Each arrow as (start, end, angle), measured once rather than on every repaint.
+        self._arrows: list[tuple[QPointF, QPointF, float]] = []
+        for i, ((x1, y1), (x2, y2)) in enumerate(zip(centers, centers[1:])):
+            angle = math.atan2(y2 - y1, x2 - x1)
+            out = steps[i].clearance(angle)
+            into = steps[i + 1].clearance(angle + math.pi)
+            self._arrows.append((
+                QPointF(x1 + math.cos(angle) * out, y1 + math.sin(angle) * out),
+                QPointF(x2 - math.cos(angle) * into, y2 - math.sin(angle) * into), angle,
+            ))
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        try:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(QPen(QColor(_TRAIL_ARROW_COLOR), 1.4))
+            for start, tip, angle in self._arrows:
+                painter.drawLine(start, tip)
+                for turn in (-0.65, 0.65):
+                    back = angle + math.pi + turn
+                    painter.drawLine(tip, tip + QPointF(
+                        math.cos(back) * _TRAIL_ARROW_HEAD, math.sin(back) * _TRAIL_ARROW_HEAD
+                    ))
+        finally:
+            painter.end()
+
+
+def _pathway_step(took: dict[str, Any], reveal: bool, qualities: dict[str, int]) -> _TrailStep:
+    """One pathway taken. An Unmarked or Unique one has no caption until `reveal`, only its name as
+    the tip."""
+    kind = took.get("kind")
+    image, caption, item, tip = dungeon_mod.PATH_ICONS.get(kind, ""), "", "", ""
+    if kind in (dungeon_mod.PATH_UNIQUE, dungeon_mod.PATH_UNMARKED):
+        tip = _revealed(took, qualities) if reveal else dungeon_mod.offer_summary(took)
+    if reveal and took.get("item"):
+        item = (shop_mod.get_collectible(took["item"]) or {}).get("image", "")
+    elif reveal or not tip:
+        # Gold above gems, which keeps the step narrow.
+        caption = dungeon_mod.amounts_summary(took).replace(" + ", "\n")
+    return _TrailStep(image, caption, item, tip)
+
+
+def _add_pathway_trail(
     layout: QVBoxLayout, taken: list, reveal: bool = False, qualities: dict[str, int] | None = None,
     scrambler: dict[str, Any] | None = None,
 ) -> None:
-    """The numbered record of choices, worded as the buttons were. `reveal` (treasure and
-    last-dungeon summary only) opens the two that kept a secret. The gem scrambler's answer sits
-    between the pathways it came between, unnumbered."""
+    """The pathways taken, in order. `reveal` (treasure and last dungeon only) opens the two that
+    kept a secret. The gem scrambler is a step between the pathways it came between."""
     if not taken:
         return
-    rows = [
-        f"  {i}. " + (
-            _revealed(took or {}, qualities or {}) if reveal
-            else dungeon_mod.offer_summary(took or {})
-        )
-        for i, took in enumerate(taken, start=1)
-    ]
+    steps = [_pathway_step(took or {}, reveal, qualities or {}) for took in taken]
     if isinstance(scrambler, dict):
         # A record kept before it noted its place goes last.
         at = scrambler.get("after")
-        at = len(rows) if not isinstance(at, int) else max(0, min(at, len(rows)))
-        # An invisible number in front, so its text starts where the pathways' does in any font.
-        rows.insert(at, (
-            '&nbsp;&nbsp;<span style="color: transparent;">0.</span>&nbsp;'
-            f"Gem scrambler: {html.escape(dungeon_mod.scrambler_summary(scrambler))}"
+        at = len(steps) if not isinstance(at, int) else max(0, min(at, len(steps)))
+        fee = scrambler.get("fee", 0)
+        caption = f"-{fee} gem" + ("s" if fee != 1 else "") if scrambler.get("scrambled") else "ignored"
+        steps.insert(at, _TrailStep(
+            _SCRAMBLER_ICON, caption,
+            tip=f"Gem scrambler: {dungeon_mod.scrambler_summary(scrambler)}",
         ))
-    _add_block(layout, "Pathways taken:", rows, _MUTED_STAT_STYLE)
+    layout.addSpacing(_BLOCK_LEAD)
+    layout.addWidget(_muted("Pathways taken:", wrap=False))
+    layout.addWidget(_Trail(steps), 0, Qt.AlignmentFlag.AlignLeft)
 
 
 # --- Auto-pick ---------------------------------------------------------------------------------
@@ -535,10 +641,9 @@ def _auto_pick_button(
 # --- The four states ---------------------------------------------------------------------------
 
 def _add_pick_log(layout: QVBoxLayout, data: dict[str, Any]) -> None:
-    """What has been taken so far, worded exactly as the clicked buttons, so a Unique pick reads
-    "Unknown item" until the treasure."""
-    _add_pathway_list(layout, [e.get("took") for e in dungeon_mod.picks(data)],
-                      scrambler=dungeon_mod.scrambler_result(data))
+    """What has been taken so far, with its secrets kept until the treasure."""
+    _add_pathway_trail(layout, [e.get("took") for e in dungeon_mod.picks(data)],
+                       scrambler=dungeon_mod.scrambler_result(data))
 
 
 def _add_idle(layout: QVBoxLayout, data: dict[str, Any]) -> None:
@@ -698,10 +803,8 @@ def _add_treasure_view(
 ) -> None:
     """The chest, `title`, everything the dungeon paid and the pathways taken, their secrets open.
     One view for the treasure room and the last dungeon, so the two can't drift apart."""
-    icon = _centered_icon(_TREASURE_ICON)
-    if icon:
-        layout.addWidget(icon)
-    layout.addWidget(_title(title))
+    add_detail_window_header(layout, _TREASURE_ICON, title, None, icon_px=_TREASURE_ICON_PX)
+    layout.addSpacing(6)
     items = [(cid, int(q or 0)) for cid, q in loot["items"]]
     _add_loot(
         layout, data, int(loot.get("gold") or 0), int(loot.get("gems") or 0),
@@ -709,14 +812,14 @@ def _add_treasure_view(
         [(cid, q, "") for cid, q in items]
         + [(loot.get("bonus_item"), int(loot.get("bonus_quality") or 0), "bonus")],
     )
-    _add_pathway_list(layout, picked, reveal=True, qualities=dict(items), scrambler=scrambler)
+    _add_pathway_trail(layout, picked, reveal=True, qualities=dict(items), scrambler=scrambler)
 
 
 def _add_treasure(layout: QVBoxLayout, data: dict[str, Any]) -> None:
     # The items are shown here and nowhere earlier: they are what the dungeon withheld, which is
     # what makes reaching the treasure a reveal rather than a restated total.
     _add_treasure_view(
-        layout, data, "Treasure room!", dungeon_mod.treasure_totals(data),
+        layout, data, "Treasure room", dungeon_mod.treasure_totals(data),
         [e.get("took") for e in dungeon_mod.picks(data)], dungeon_mod.scrambler_result(data),
     )
 

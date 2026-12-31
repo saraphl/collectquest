@@ -9,7 +9,6 @@ import importlib
 import os
 import pathlib
 import random
-import re
 import sys
 import types
 
@@ -126,6 +125,12 @@ print("\nthe four window states")
 noop = lambda *a: None
 
 
+def trail(holder):
+    """Each step of the pathway trail as (caption, hover tip); an item's step has no caption."""
+    return [(step.caption.replace("\n", " + "), step.property("cq_hover_tip") or "")
+            for t in holder.findChildren(ui_dungeon._Trail) for step in t.steps]
+
+
 def last_view(layout):
     """The last dungeon's own window, for the save in use."""
     ui_dungeon._add_last_dungeon(layout, ui_dungeon.storage.load())
@@ -157,11 +162,11 @@ use(fresh(last_dungeon={"branchings": 3, "gold": 0, "gems": 0,
 _, three = build("last dungeon, several items", last_view)
 use(fresh(last_dungeon={"branchings": 1, "gold": 70, "gems": 0, "items": [],
                         "picked": [{"kind": "unmarked", "outcome": "gold", "gold": 70, "doubled": True}]}))
-_, dbl = build("last dungeon, double reward", last_view)
-if not any("Unmarked path (double: 70g)" in t for t in dbl):
+holder, _ = build("last dungeon, double reward", last_view)
+dbl = trail(holder)
+if dbl != [("70g", "Unmarked path (double: 70g)")]:
     FAILS.append(f"a double reward is not revealed as one: {dbl}")
-rows = [i for i, t in enumerate(three) if any(n in t for n in ("Slingshot", "Mushroom", "Poison"))
-        and "Unknown item" not in t and "Unmarked" not in t]
+rows = [i for i, t in enumerate(three) if any(n in t for n in ("Slingshot", "Mushroom", "Poison"))]
 named = [three[i] for i in rows]
 if ("Total loot: 3 unique items" not in three or len(named) < 3
         or not ("Fine Slingshot" in named[0] and "Superior Mushroom" in named[1]
@@ -305,7 +310,8 @@ for label, state, want in (
     ui_dungeon.build_dungeon_content(lay, noop)
     # The header is the first pixmap in the layout, above everything else the state draws.
     pixmaps = [x for x in holder.findChildren(QtWidgets.QLabel) if x.pixmap() and not x.pixmap().isNull()]
-    expected = assets._icon_pixmap(want, ui_dungeon._HEADER_ICON_PX, content=ui_dungeon._HEADER_ICON_PX)
+    px = ui_dungeon._TREASURE_ICON_PX if label == "treasure" else ui_dungeon._HEADER_ICON_PX
+    expected = assets._icon_pixmap(want, px, content=px)
     if label == "idle":
         # Between dungeons the archway is drawn gray and dimmed, so it can't pass for an open one.
         img = pixmaps[0].pixmap().toImage() if pixmaps else None
@@ -349,7 +355,7 @@ for label, done, since_branch, since_entrance, want in (
     if not ok:
         FAILS.append(f"venturing counters, {label}")
 
-print("\nthe pathway list opens its secrets only after the treasure")
+print("\nthe pathway trail opens its secrets only after the treasure")
 TAKEN = [
     {"kind": "gold", "gold": 44},
     {"kind": "unique", "item": "bronze_helm"},
@@ -358,42 +364,42 @@ TAKEN = [
 ]
 
 
-def list_rows(layout_state):
+def trail_of(layout_state):
     use(layout_state)
     holder = QtWidgets.QWidget()
     lay = QtWidgets.QVBoxLayout(holder)
     last_view(lay) if "last_dungeon" in layout_state else ui_dungeon.build_dungeon_content(lay, noop)
-    return [x.text().strip() for x in holder.findChildren(QtWidgets.QLabel)
-            if x.text().strip()[:2] in ("1.", "2.", "3.", "4.")]
+    return trail(holder)
+
 
 running = fresh()
 running["dungeon"] = dungeon._new_dungeon()
 running["dungeon"]["picked"] = [{"took": t, "auto": False} for t in TAKEN]
-got = list_rows(running)
-want = ["1. 44g", "2. Unknown item", "3. Unmarked path", "4. Unmarked path"]
+got = trail_of(running)
+want = [("44g", ""), ("", "Unknown item"), ("", "Unmarked path"), ("", "Unmarked path")]
 ok = got == want
 print(f"  {'ok  ' if ok else 'FAIL'} still running, nothing revealed: {got}")
-if not ok: FAILS.append("pathway list revealed a secret mid-dungeon")
+if not ok: FAILS.append("pathway trail revealed a secret mid-dungeon")
 
 treasure = fresh()
 treasure["dungeon"] = dungeon._new_dungeon()
 treasure["dungeon"]["picked"] = [{"took": t, "auto": False} for t in TAKEN]
 treasure["dungeon"]["treasure"] = {"claimed": False}
-got = list_rows(treasure)
-want = ["1. 44g", "2. Unknown item (Bronze helm)",
-        "3. Unmarked path (26g + 1 gem)", "4. Unmarked path (nothing)"]
+got = trail_of(treasure)
+want = [("44g", ""), ("", "Unknown item (Bronze helm)"),
+        ("26g + 1 gem", "Unmarked path (26g + 1 gem)"), ("nothing", "Unmarked path (nothing)")]
 ok = got == want
 print(f"  {'ok  ' if ok else 'FAIL'} at the treasure, opened: {got}")
-if not ok: FAILS.append("treasure list did not reveal")
+if not ok: FAILS.append("treasure trail did not reveal")
 
-got = list_rows(fresh(last_dungeon={"branchings": 4, "gold": 70, "gems": 1,
+got = trail_of(fresh(last_dungeon={"branchings": 4, "gold": 70, "gems": 1,
                                     "item": "bronze_helm", "picked": TAKEN}))
 ok = got == want
 print(f"  {'ok  ' if ok else 'FAIL'} last dungeon, opened: {got}")
-if not ok: FAILS.append("last dungeon list did not reveal")
+if not ok: FAILS.append("last dungeon trail did not reveal")
 
-# A looted item's name must wait for the treasure. Reads every label, since the earlier leak was
-# in the pick log rather than where the name was expected.
+# A looted item's name must wait for the treasure. Reads every label and hover tip, since the earlier
+# leak was in the pick log rather than where the name was expected.
 print("\nthe item name never appears before the treasure")
 ITEM, ITEM_NAME = "bronze_helm", "Bronze helm"
 
@@ -404,7 +410,8 @@ def all_text(state):
     lay = QtWidgets.QVBoxLayout(holder)
     last_view(lay) if "last_dungeon" in state else ui_dungeon.build_dungeon_content(lay, noop)
     return " | ".join(x.text() for x in holder.findChildren(QtWidgets.QLabel) if x.text()) \
-        + " | " + " | ".join(b.text() for b in holder.findChildren(QtWidgets.QPushButton))
+        + " | " + " | ".join(b.text() for b in holder.findChildren(QtWidgets.QPushButton)) \
+        + " | " + " | ".join(w.property("cq_hover_tip") or "" for w in holder.findChildren(QtWidgets.QWidget))
 
 
 picked_unique = [{"took": {"kind": "unique", "item": ITEM}, "auto": False}]
@@ -1247,7 +1254,7 @@ answers = []
 use(scrambler_state())
 holder, texts = build("waiting scrambler", lambda l: ui_dungeon.build_dungeon_content(
     l, noop, STATE, answers.append))
-want = ["Gem scrambler!", "Scramble your 40 gems? 4 will be destroyed in the process.", "1. 30g"]
+want = ["Gem scrambler!", "Scramble your 40 gems? 4 will be destroyed in the process.", "30g"]
 missing = [w for w in want if not any(w in t for t in texts)]
 buttons = {b.text(): b for b in holder.findChildren(QtWidgets.QPushButton)} if holder else {}
 ok = not missing and buttons.get("Scramble") and buttons["Scramble"].isEnabled() and "Ignore" in buttons
@@ -1297,78 +1304,75 @@ if not ok:
     FAILS.append("pathway did not chain into the scrambler")
 dlg.reject()
 
-def plain(text):
-    """The label as read: the scrambler line's invisible number and the markup left out."""
-    text = re.sub(r'<span style="color: transparent;">.*?</span>', "", text)
-    return re.sub("<[^>]+>", "", text).replace("&nbsp;", " ").strip()
-
 
 TWO_PICKS = [{"took": {"kind": "gold", "gold": 30}, "auto": False},
              {"took": {"kind": "gems", "gems": 2}, "auto": False}]
-SCRAMBLED_40 = "Gem scrambler: 40 gems scrambled, out of which 4 destroyed"
-# One unnumbered line between the pathways it came between; a record without its place goes last.
-for label, st, line, before in (
+SCRAMBLED_40 = ("-4 gems", "Gem scrambler: 40 gems scrambled, out of which 4 destroyed")
+IGNORED = ("ignored", "Gem scrambler: ignored")
+GOLD, GEMS = ("30g", ""), ("2 gems", "")
+# A step between the pathways it came between; a record without its place goes last.
+for label, st, want in (
     ("running", scrambler_state(picked=TWO_PICKS,
                                 scrambler={"scrambled": True, "gems": 40, "fee": 4, "after": 1}),
-     SCRAMBLED_40, "1. 30g"),
+     [GOLD, SCRAMBLED_40, GEMS]),
     ("treasure", scrambler_state(picked=TWO_PICKS, scrambler={"scrambled": False, "after": 2},
                                  treasure={"claimed": False}),
-     "Gem scrambler: ignored", "2. 2 gems"),
+     [GOLD, GEMS, IGNORED]),
     ("last dungeon", fresh(last_dungeon={"branchings": 2, "gold": 30, "gems": 2, "item": None,
                                          "picked": [{"kind": "gold", "gold": 30},
                                                     {"kind": "gems", "gems": 2}],
                                          "scrambler": {"scrambled": False}}),
-     "Gem scrambler: ignored", "2. 2 gems"),
+     [GOLD, GEMS, IGNORED]),
 ):
     use(st)
-    texts = [plain(t) for t in build(f"history, {label}",
-                                     last_view if label == "last dungeon"
-                                     else lambda l: ui_dungeon.build_dungeon_content(l, noop))[1]]
-    at = texts.index(line) if line in texts else -1
-    ok = at > 0 and texts[at - 1] == before and "Gem scrambler:" not in texts
-    print(f"  {'ok  ' if ok else 'FAIL'} {label} lists the scrambler after {before!r}: "
-          f"{texts[at - 1:at + 1] if at > 0 else texts}")
-    if not ok:
+    holder, _ = build(f"history, {label}", last_view if label == "last dungeon"
+                      else lambda l: ui_dungeon.build_dungeon_content(l, noop))
+    got = trail(holder)
+    print(f"  {'ok  ' if got == want else 'FAIL'} {label} places the scrambler: {got}")
+    if got != want:
         FAILS.append(f"scrambler history, {label}")
-# Past their row limits the found items scroll in a box that tall; up to it they're listed plainly.
+
+# The longest trail with its widest captions: nothing may overlap or be cut off.
 LOOT_IDS = [c["id"] for c in shop.loot_collectibles()]
+WIDE = [{"took": {"kind": "gold_gems", "gold": 999, "gems": 99}, "auto": False}] * (dungeon.BRANCHINGS_MAX + 1)
+for label, took in (("amounts", WIDE), ("items", [
+        {"took": {"kind": "unmarked", "outcome": "unique", "item": cid}, "auto": False}
+        for cid in LOOT_IDS[:len(WIDE)]])):
+    use(scrambler_state(picked=took, scrambler={"scrambled": True, "gems": 999, "fee": 99, "after": 3},
+                        treasure={"claimed": False}))
+    holder, _ = build(f"longest trail, {label}", lambda l: ui_dungeon.build_dungeon_content(l, noop))
+    line = holder.findChild(ui_dungeon._Trail)
+    boxes = [step.geometry() for step in line.steps]
+    hits = [(i, j) for i in range(len(boxes)) for j in range(i) if boxes[i].intersects(boxes[j])]
+    cut_off = [i for i, b in enumerate(boxes) if not line.rect().contains(b)]
+    ok = len(boxes) == len(WIDE) + 1 and not hits and not cut_off
+    print(f"  {'ok  ' if ok else 'FAIL'} {label}: {len(boxes)} steps, overlapping {hits}, cut off {cut_off}")
+    if not ok:
+        FAILS.append(f"longest trail, {label}")
 
-
-def item_box(st, label):
-    use(st)
-    holder = build(label, last_view if "last_dungeon" in st
-                   else lambda l: ui_dungeon.build_dungeon_content(l, noop))[0]
-    # The holder too, or Qt deletes the box with it before it's read.
-    return holder, next(iter(holder.findChildren(QtWidgets.QScrollArea)), None)
-
-
-limit = ui_dungeon._TREASURE_ITEM_ROWS
-for screen in ("last dungeon", "treasure"):
-    for n in (limit, limit + 1):
-        took = [{"kind": "unmarked", "outcome": "unique", "item": cid} for cid in LOOT_IDS[:n]]
-        if screen == "treasure":
-            st = scrambler_state(picked=[{"took": t, "auto": False} for t in took], scrambler=None,
-                                 treasure={"claimed": False})
-        else:
-            st = fresh(last_dungeon={"branchings": n, "gold": 0, "gems": 0, "picked": took,
-                                     "items": [[cid, 0] for cid in LOOT_IDS[:n]]})
-        _holder, box = item_box(st, f"{screen}, {n} items")
-        if n == limit:
-            ok = box is None
-            print(f"  {'ok  ' if ok else 'FAIL'} {screen}: {n} items listed without a box")
-        else:
-            rows = box.widget().layout() if box else None
-            row_h = rows.itemAt(0).layout().sizeHint().height() if rows else 0
-            want = limit * row_h + rows.spacing() * (limit - 1) if rows else -1
-            ok = box is not None and box.height() == want and rows.count() == n
-            print(f"  {'ok  ' if ok else 'FAIL'} {screen}: {n} items scroll in a box {limit} rows "
-                  f"tall: {box.height() if box else None} vs {want}")
-        if not ok:
-            FAILS.append(f"{screen} item box at {n}")
+# Whatever icons an arrow joins, both ends keep their gap from the art and leave an arrow to see.
+icons = [*dungeon.PATH_ICONS.values(), ui_dungeon._SCRAMBLER_ICON]
+gaps, lengths = [], []
+for before in icons:
+    for after in icons:
+        line = ui_dungeon._Trail([ui_dungeon._TrailStep(i) for i in (before, after, before)])
+        for (start, end, _angle), pair in zip(line._arrows, (line.steps[:2], line.steps[1:])):
+            lengths.append(QtCore.QLineF(start, end).length())
+            for point, step in zip((start, end), pair):
+                left = step.x() + (step.width() - step._art.width()) / 2
+                gaps.append(min(
+                    QtCore.QLineF(point, QtCore.QPointF(left + x + 0.5, step.y() + y + 0.5)).length()
+                    for x in range(step._art.width()) for y in range(step._art.height())
+                    if step._art.pixelColor(x, y).alpha() > 60))
+ok = min(gaps) >= ui_dungeon._TRAIL_ARROW_GAP - 0.1 and min(lengths) >= 10
+print(f"  {'ok  ' if ok else 'FAIL'} arrows: at least {min(gaps):.1f}px clear of the icons, "
+      f"{min(lengths):.1f}px long")
+if not ok:
+    FAILS.append("trail arrows crowd the icons")
 
 use(fresh(last_dungeon={"branchings": 1, "picked": [{"kind": "gold", "gold": 30}]}))
-texts = build("history, none", last_view)[1]
-if any(t.startswith("Gem scrambler") for t in texts):
+holder, _ = build("history, none", last_view)
+if trail(holder) != [("30g", "")]:
     FAILS.append("a dungeon without a scrambler lists one")
 
 print("\nthe last dungeon's window and its button")
@@ -1383,7 +1387,7 @@ use(st)
 room = build("the room", lambda l: ui_dungeon.build_dungeon_content(l, noop))[1]
 importlib.import_module("cq.src.review_rewards").claim_dungeon_treasure(STATE)
 after = build("the record", last_view)[1]
-ok = "Treasure room!" in room and after == ["Last dungeon" if t == "Treasure room!" else t for t in room]
+ok = "Treasure room" in room and after == ["Last dungeon" if t == "Treasure room" else t for t in room]
 print(f"  {'ok  ' if ok else 'FAIL'} reads as the treasure room did")
 if not ok:
     FAILS.append(f"the last dungeon doesn't read as its treasure room: {room} vs {after}")

@@ -270,11 +270,12 @@ def _house_pixmap(image_index: int, width: int = 360) -> "QPixmap | None":
         return None
 
 def add_detail_window_header(
-    layout, icon: str, title: str, count: str | None, beneath=None, hidden_h: int = 0
+    layout, icon: str, title: str, count: str | None, beneath=None, hidden_h: int = 0,
+    icon_px: int | None = None,
 ) -> None:
     """The heading a detail window opens with: icon, then title and count (None for none). With
     `beneath`, the icon sits left of the title and that layout, sized to their height plus
-    `hidden_h` for lines not unlocked yet, as the shop's sign is."""
+    `hidden_h` for lines not unlocked yet, as the shop's sign is. `icon_px` sizes it without one."""
     from .constants import (
         _DETAIL_MUTED, _DETAIL_SIDE_ICON_PX, _DETAIL_TITLE_STYLE, _HEADER_ICON_GAP,
     )
@@ -294,7 +295,8 @@ def add_detail_window_header(
         # Left of the title, which is centered on it, at full canvas.
         header = QHBoxLayout()
         header.setSpacing(_HEADER_ICON_GAP)
-        pm = _icon_pixmap(icon, _DETAIL_SIDE_ICON_PX, content=_DETAIL_SIDE_ICON_PX)
+        side = icon_px or _DETAIL_SIDE_ICON_PX
+        pm = _icon_pixmap(icon, side, content=side)
         if pm:
             icon_lbl = QLabel()
             icon_lbl.setPixmap(pm)
