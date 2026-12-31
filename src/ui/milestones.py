@@ -7,7 +7,6 @@ from aqt.qt import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
-    QProgressBar,
     QPushButton,
     QStackedWidget,
     QVBoxLayout,
@@ -24,12 +23,12 @@ from .assets import (
     equalize_button_widths,
     exec_dialog,
     pad_detail_window,
+    slim_progress_bar,
 )
 from .constants import (
     _DETAIL_MUTED,
     _DIALOG_BUTTON_MIN_WIDTH,
     _MARK_ACTIVE_IMAGE,
-    _SEPARATOR_COLOR,
 )
 
 # Locked rows get no mark: the list reads as a progression, and the eye needs to find the frontier.
@@ -47,11 +46,6 @@ _PAGE_ROWS = 10
 _CARD_ROWS = 4
 
 _CARD_GAP = 6  # above and below the card
-_CARD_BAR_HEIGHT = 6
-_CARD_BAR_STYLE = (
-    f"QProgressBar {{ border: none; background: {_SEPARATOR_COLOR}; border-radius: 3px; }}"
-    " QProgressBar::chunk { background: #4a90d9; border-radius: 3px; }"
-)
 
 # Above the row of buttons, setting it apart from the track.
 _NAV_GAP = 12
@@ -136,13 +130,7 @@ def _current_card(index: int, entry: dict, progress: int, target: int, blocked: 
     figure.setStyleSheet("font-weight: bold;")
     head.addWidget(figure)
     box.addLayout(head)
-    bar = QProgressBar()
-    bar.setRange(0, max(1, target))
-    bar.setValue(progress)
-    bar.setTextVisible(False)
-    bar.setFixedHeight(_CARD_BAR_HEIGHT)
-    bar.setStyleSheet(_CARD_BAR_STYLE)
-    box.addWidget(bar)
+    box.addWidget(slim_progress_bar(progress, target))
     reward = QLabel(f"Reward: {entry.get('reward', '')}")
     reward.setStyleSheet(_MUTED)
     box.addWidget(reward)

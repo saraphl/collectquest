@@ -12,10 +12,10 @@ from aqt.qt import (
     Qt,
 )
 from aqt.utils import tooltip
-from .. import storage
+from .. import shop as shop_mod, storage
 from .stacked_tooltip import stacked_tooltip
 from .options import show_options_dialog
-from .assets import _pixmap_ui, _review_dialog_icon, exec_dialog
+from .assets import _pixmap_ui, _review_dialog_icon, content_height, equalize_button_widths, exec_dialog
 from .constants import _CHANGELOG_URL, _STREAK_REWARD_PERIOD_MS, _TOOLTIP_PERIOD_MS, _UPDATE_POPUP_BUTTON_GAP, _UPDATE_POPUP_ICON_GAP, _UPDATE_POPUP_TEXT_SPACING
 
 def _reward_amounts(xp_amount: int = 0, gold: int = 0, gems: int = 0) -> list[str]:
@@ -143,15 +143,6 @@ def _show_onboarding_dialog(
     title.setStyleSheet("font-size: 16px; font-weight: bold;")
     layout.addWidget(title)
 
-    intro = QLabel(
-        "CollectQuest adds a light progression layer on top of your reviews:\n"
-        "- Earn XP and gold from your daily studying and quests.\n"
-        "- Buy collectibles in the shop and upgrade your house over time."
-    )
-    intro.setWordWrap(True)
-    intro.setStyleSheet("font-size: 12px;")
-    layout.addWidget(intro)
-
     avg_txt = f"~{avg_per_day:.0f} reviews/day" if avg_per_day > 0 else "unknown"
     diff_label = {
         "easy": "Casual",
@@ -159,16 +150,19 @@ def _show_onboarding_dialog(
         "hard": "Heavy User",
     }.get(diff_id, "Steady")
 
-    # Rich text, so the difficulty name is actually bold rather than showing its markdown asterisks.
-    diff_msg = QLabel(
+    body = QLabel(
+        "To get started, simply do your reviews. They give you XP, and you earn gold by leveling up "
+        "and completing daily quests.<br><br>"
+        f"After {shop_mod.SHOP_MIN_REVIEWS} passed reviews each day, the <b>Shop</b> in the bottom bar "
+        "opens, where you can buy items that help you progress faster.<br><br>"
         f"Based on your last 30 days ({avg_txt}),<br>"
         f"you were assigned <b>{diff_label}</b> difficulty.<br><br>"
         "You can always change this later in the Options."
     )
-    diff_msg.setTextFormat(Qt.TextFormat.RichText)
-    diff_msg.setWordWrap(True)
-    diff_msg.setStyleSheet("font-size: 12px;")
-    layout.addWidget(diff_msg)
+    body.setTextFormat(Qt.TextFormat.RichText)
+    body.setWordWrap(True)
+    body.setStyleSheet("font-size: 12px;")
+    layout.addWidget(body)
 
     btn_row = QHBoxLayout()
     btn_row.addStretch()
@@ -181,18 +175,24 @@ def _show_onboarding_dialog(
     options_btn.clicked.connect(_open_options)
     ok_btn = QPushButton("OK")
     ok_btn.clicked.connect(d.accept)
-    ok_btn.setMinimumWidth(ok_btn.sizeHint().width() * 2)  # as above
     btn_row.addWidget(options_btn)
     btn_row.addWidget(ok_btn)
     layout.addLayout(btn_row)
+    for btn in (options_btn, ok_btn):
+        btn.ensurePolished()  # so the measured widths include Anki's button style
+    equalize_button_widths(options_btn, ok_btn)
 
     # Highlight the OK button by default (not Open Options)
     ok_btn.setDefault(True)
     ok_btn.setAutoDefault(True)
     ok_btn.setFocus()
 
-    d.setMinimumWidth(380)
+    d.ensurePolished()
+    width = max(380, d.minimumSizeHint().width())
+    d.setMinimumWidth(width)
+    d.resize(width, content_height(d, width))  # the size hint leaves gaps around wrapped text
     exec_dialog(d)
+
 def show_update_popup(
     parent: QWidget | None = None,
     version: str | None = None,

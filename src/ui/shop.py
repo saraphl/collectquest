@@ -16,7 +16,7 @@ from aqt.qt import (
 )
 from aqt.utils import tooltip
 from .. import milestones, shop as shop_mod, storage, streak as streak_mod, xp
-from .assets import _WrappedLabel, _icon_pixmap, _label_with_pixmap, _pixmap, add_section_heading, drawn_button, exec_dialog, finish_drawn_button, item_row_widgets, clear_layout, equalize_button_widths, gem_counts_row_widget, item_boost_label, load_save, refit_dialog, RefitOnActivate
+from .assets import _WrappedLabel, _icon_pixmap, _label_with_pixmap, _pixmap, add_detail_window_close_row, add_detail_window_header, add_section_heading, drawn_button, exec_dialog, finish_drawn_button, item_row_widgets, clear_layout, equalize_button_widths, gem_counts_row_widget, item_boost_label, load_save, pad_detail_window, refit_dialog, slim_progress_bar, RefitOnActivate
 from .constants import _DIALOG_BUTTON_MIN_WIDTH, _HEADER_ICON_GAP, _POPUP_MAX_WIDTH, _POPUP_SHOP_DIALOG_OPEN_WIDTH, _POPUP_SHOP_DIALOG_WIDTH, _SHOP_SECTION_GAP
 from .hover_tip import set_hover_tip
 
@@ -567,6 +567,41 @@ def _gem_trade_button(offer: tuple[str, int, str] | None, height: int) -> QPushB
     return finish_drawn_button(btn, row)
 
 
+def _show_closed_shop(parent: QWidget | None, reviews_today: int) -> None:
+    """The shop before the day's first SHOP_MIN_REVIEWS reviews: what opens it, and how far along
+    that is."""
+    d = QDialog(parent)
+    d.setWindowTitle("CollectQuest — Shop")
+    layout = QVBoxLayout(d)
+    pad_detail_window(layout)
+    needed = shop_mod.SHOP_MIN_REVIEWS
+    # In a widget kept at its own width, so the bar and count end where the text above them does.
+    block = QWidget()
+    lines = QVBoxLayout(block)
+    lines.setContentsMargins(0, 0, 0, 0)
+    lines.setSpacing(2)
+    lines.addWidget(QLabel(f"Opens after {needed} passed reviews each day."))
+    progress = QHBoxLayout()
+    progress.setSpacing(8)
+    progress.addWidget(slim_progress_bar(reviews_today, needed), 1)
+    progress.addWidget(QLabel(f"{reviews_today} / {needed}"))
+    lines.addLayout(progress)
+    beneath = QVBoxLayout()
+    beneath.addWidget(block, 0, Qt.AlignmentFlag.AlignLeft)
+    add_detail_window_header(layout, "ui/shop.png", "Shop", None, beneath=beneath)
+    close_btn = add_detail_window_close_row(layout, d)
+    close_btn.setDefault(True)
+    close_btn.setFocus()
+
+    # Fitted to the text, so Close ends where it does too; the floor leaves room for the window title.
+    d.ensurePolished()
+    width = max(_POPUP_SHOP_DIALOG_WIDTH, d.minimumSizeHint().width())
+    d.setMinimumWidth(width)
+    refit_dialog(d, width)
+    d.installEventFilter(RefitOnActivate(d, lambda: refit_dialog(d, width)))
+    exec_dialog(d)
+
+
 def show_shop_dialog(parent: QWidget | None = None, on_refresh: Callable[[], None] | None = None) -> None:
     """Open the shop, if already opened today (shop_gate_date) or reviews_today >= SHOP_MIN_REVIEWS;
     opening stamps the date so it stays open all day."""
@@ -578,25 +613,7 @@ def show_shop_dialog(parent: QWidget | None = None, on_refresh: Callable[[], Non
     if data.get("shop_gate_date", "") != gate_before:
         storage.save(data)
     if not shop_unlocked:
-        d = QDialog(parent)
-        d.setWindowTitle("CollectQuest — Shop")
-        layout = QVBoxLayout(d)
-        layout.addSpacing(12)
-        shop_pm = _pixmap("ui/shop.png", 96)
-        if shop_pm:
-            shop_lbl = QLabel()
-            shop_lbl.setPixmap(shop_pm)
-            layout.addWidget(shop_lbl, 0, Qt.AlignmentFlag.AlignCenter)
-        msg = QLabel(f"Shop available after {shop_mod.SHOP_MIN_REVIEWS} reviews!")
-        msg.setStyleSheet("font-weight: bold; font-size: 13px;")
-        layout.addWidget(msg, 0, Qt.AlignmentFlag.AlignCenter)
-        counter = QLabel(f"Reviews today: {reviews_today} / {shop_mod.SHOP_MIN_REVIEWS}")
-        layout.addWidget(counter, 0, Qt.AlignmentFlag.AlignCenter)
-        layout.addSpacing(12)
-        close_btn = QPushButton("Close")
-        close_btn.clicked.connect(d.accept)
-        layout.addWidget(close_btn)
-        exec_dialog(d)
+        _show_closed_shop(parent, reviews_today)
         return
 
     d = QDialog(parent)

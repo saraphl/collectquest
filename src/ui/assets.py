@@ -572,6 +572,20 @@ def add_section_heading(
     layout.addWidget(lbl)
 
 
+def slim_progress_bar(value: int, target: int) -> "QProgressBar":
+    """The thin, textless bar of the milestone card and the closed shop."""
+    from aqt.qt import QProgressBar
+    from .constants import _SLIM_BAR_HEIGHT, _SLIM_BAR_STYLE
+
+    bar = QProgressBar()
+    bar.setRange(0, max(1, target))
+    bar.setValue(value)
+    bar.setTextVisible(False)
+    bar.setFixedHeight(_SLIM_BAR_HEIGHT)
+    bar.setStyleSheet(_SLIM_BAR_STYLE)
+    return bar
+
+
 def pad_detail_window(layout) -> None:
     """Pad a detail window's top-level layout on top of the dialog's own margins, as the
     CollectQuest window pads inside its own."""

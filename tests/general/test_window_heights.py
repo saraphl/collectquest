@@ -92,7 +92,7 @@ def _measure_exec(dialog):
     dialog.show()
     settle()
     HEIGHTS.append((dialog.windowTitle(), dialog.height()))
-    if any(lbl.text().startswith("Shop available after") for lbl in dialog.findChildren(QLabel)):
+    if any(lbl.text().startswith("Opens after") for lbl in dialog.findChildren(QLabel)):
         LOCKED.append(dialog.windowTitle())
     if SHOTS:
         SHOTS.mkdir(parents=True, exist_ok=True)

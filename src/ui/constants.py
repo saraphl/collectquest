@@ -31,6 +31,11 @@ _STREAK_GAP = 8  # space between the streak squares and the centered group
 
 # Thin divider lines, readable on both themes.
 _SEPARATOR_COLOR = "rgba(128,128,128,0.35)"
+_SLIM_BAR_HEIGHT = 6
+_SLIM_BAR_STYLE = (
+    f"QProgressBar {{ border: none; background: {_SEPARATOR_COLOR}; border-radius: 3px; }}"
+    " QProgressBar::chunk { background: #4a90d9; border-radius: 3px; }"
+)
 
 _QUEST_BONUS_SEPARATOR_WIDTH = 180
 

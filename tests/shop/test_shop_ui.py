@@ -497,6 +497,26 @@ for upgrades in ({}, {"refinement": 1}):
     d.close()
 check("same sign size", sizes[0] == sizes[1], str(sizes))
 
+print("\nthe closed shop shows the day's progress beside the sign, as wide as the text")
+is_open = ui_shop.shop_mod.open_for_today
+ui_shop.shop_mod.open_for_today = lambda data, today: False
+STATE.clear()
+STATE.update(fresh_state())
+STATE.update(reviews_today=4, last_date=ui_shop.streak_mod.today_str())
+d = open_shop()
+ui_shop.shop_mod.open_for_today = is_open
+bar = d.findChildren(QtWidgets.QProgressBar)[0]
+check("bar at 4 of 10", (bar.value(), bar.maximum()) == (4, shop.SHOP_MIN_REVIEWS), f"{bar.value()}/{bar.maximum()}")
+check("count beside the bar", any(l.text() == "4 / 10" for l in d.findChildren(QtWidgets.QLabel)))
+text = next(l for l in d.findChildren(QtWidgets.QLabel) if l.text().startswith("Opens after"))
+count = next(l for l in d.findChildren(QtWidgets.QLabel) if l.text() == "4 / 10")
+check("bar starts and count ends with the text", (bar.x(), count.geometry().right()) == (text.x(), text.geometry().right()),
+      f"{bar.x()}-{count.geometry().right()} vs {text.x()}-{text.geometry().right()}")
+check("room for the window title", d.width() >= constants._POPUP_SHOP_DIALOG_WIDTH, str(d.width()))
+close = buttons(d, "Close")[0]
+check("Close keeps its size and the focus", close.width() < d.width() / 2 and close.isDefault(), str(close.width()))
+d.close()
+
 print()
 if FAILS:
     print(f"{len(FAILS)} FAILED: " + ", ".join(dict.fromkeys(FAILS)))
