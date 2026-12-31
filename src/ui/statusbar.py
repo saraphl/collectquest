@@ -97,7 +97,6 @@ def build_xp_bar_widget(
     money = data.get("money", 0)
     gems = data.get("gems", shop_mod.default_gems())
     today = streak_mod.today_str()
-    reviews_today = shop_mod.reviews_counted_today(data, today)
     shop_enabled = shop_mod.is_open_today(data, today)
 
     layout.addStretch(1)
@@ -203,7 +202,7 @@ def build_xp_bar_widget(
     _shop_locked_style = _shop_style + " QPushButton { color: #666; }"
     shop_btn.setStyleSheet(_shop_enabled_style if shop_enabled else _shop_locked_style)
     if not shop_enabled:
-        set_hover_tip(shop_btn, f"Click to see when shop unlocks — {reviews_today}/{shop_mod.SHOP_MIN_REVIEWS} passed reviews today")
+        set_hover_tip(shop_btn, shop_mod.OPENS_AFTER_LABEL)
     shop_btn.clicked.connect(on_shop_click)
     cq_btn = QPushButton("CollectQuest")
     cq_btn.setFlat(True)

@@ -17,7 +17,7 @@ from aqt.qt import (
 from aqt.utils import tooltip
 from .. import milestones, shop as shop_mod, storage, streak as streak_mod, xp
 from .assets import _WrappedLabel, _icon_pixmap, _label_with_pixmap, _pixmap, add_detail_window_close_row, add_detail_window_header, add_section_heading, drawn_button, exec_dialog, finish_drawn_button, item_row_widgets, clear_layout, equalize_button_widths, gem_counts_row_widget, item_boost_label, load_save, pad_detail_window, refit_dialog, slim_progress_bar, RefitOnActivate
-from .constants import _DIALOG_BUTTON_MIN_WIDTH, _HEADER_ICON_GAP, _POPUP_MAX_WIDTH, _POPUP_SHOP_DIALOG_OPEN_WIDTH, _POPUP_SHOP_DIALOG_WIDTH, _SHOP_SECTION_GAP
+from .constants import _CLOSED_SHOP_LINE_GAP, _CLOSED_SHOP_SIGN_EXTRA, _DIALOG_BUTTON_MIN_WIDTH, _HEADER_ICON_GAP, _POPUP_MAX_WIDTH, _POPUP_SHOP_DIALOG_OPEN_WIDTH, _POPUP_SHOP_DIALOG_WIDTH, _SHOP_SECTION_GAP
 from .hover_tip import set_hover_tip
 
 def build_shop_content_widget(
@@ -579,16 +579,18 @@ def _show_closed_shop(parent: QWidget | None, reviews_today: int) -> None:
     block = QWidget()
     lines = QVBoxLayout(block)
     lines.setContentsMargins(0, 0, 0, 0)
-    lines.setSpacing(2)
-    lines.addWidget(QLabel(f"Opens after {needed} passed reviews each day."))
+    lines.setSpacing(_CLOSED_SHOP_LINE_GAP)
+    lines.addWidget(QLabel(shop_mod.OPENS_AFTER_LABEL))
     progress = QHBoxLayout()
     progress.setSpacing(8)
     progress.addWidget(slim_progress_bar(reviews_today, needed), 1)
     progress.addWidget(QLabel(f"{reviews_today} / {needed}"))
     lines.addLayout(progress)
     beneath = QVBoxLayout()
+    beneath.setContentsMargins(0, _CLOSED_SHOP_LINE_GAP, 0, 0)
     beneath.addWidget(block, 0, Qt.AlignmentFlag.AlignLeft)
-    add_detail_window_header(layout, "ui/shop.png", "Shop", None, beneath=beneath)
+    add_detail_window_header(layout, "ui/shop.png", "Shop", None, beneath=beneath,
+                             hidden_h=_CLOSED_SHOP_SIGN_EXTRA)
     close_btn = add_detail_window_close_row(layout, d)
     close_btn.setDefault(True)
     close_btn.setFocus()

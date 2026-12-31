@@ -9,6 +9,8 @@ from typing import Any
 
 # Shop unlocks after this many reviews today
 SHOP_MIN_REVIEWS = 10
+# Said by the closed shop and by the grayed-out Shop button.
+OPENS_AFTER_LABEL = f"Opens after {SHOP_MIN_REVIEWS} passed reviews each day."
 
 
 def reviews_counted_today(data: dict[str, Any], today: str) -> int:

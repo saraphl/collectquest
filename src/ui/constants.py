@@ -55,6 +55,9 @@ _POPUP_PROGRESS_DIALOG_OPEN_WIDTH = 540
 _POPUP_HOUSE_WIDTH = 320
 
 _POPUP_SHOP_DIALOG_WIDTH = 280
+# The closed shop: between its lines, and how much taller than them its sign is.
+_CLOSED_SHOP_LINE_GAP = 6
+_CLOSED_SHOP_SIGN_EXTRA = 10
 # Width the shop dialog opens at, set explicitly so a long item effect line can't widen it.
 _POPUP_SHOP_DIALOG_OPEN_WIDTH = 320
 
