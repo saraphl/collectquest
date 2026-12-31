@@ -1,5 +1,51 @@
 # Changelog
 
+## 2.7.1
+
+### Item mastery
+
+New prestige upgrade under **Boosts & unlocks**: each level raises the stats of every item by 5%, on top of its quality. The first level costs 3 prestige points.
+
+It unlocks after buying 14 levels of stat upgrades in total, no matter which ones, and each further level needs 7 more. The upgrade shows up in the prestige window once you have 7.
+
+Items show their raised stats everywhere, including the shop. Prestige points awarded by items aren't affected.
+
+### Trading for XP
+
+Gold and gem XP trades now subtract level up gold reward proportionally. For example, if 80% of a level came from an XP trade, you only get 20% of gold for that level up. This gets calculated for all levels gained through one XP trade. This nerf was necessary, because once the collection of bonuses gets too strong, it'd become possible to earn more gold from level ups than what the XP trade cost was, which would create an infinite loop of earning gold from level ups and immediately trading them back for XP. Gems from level-ups stay the same.
+
+### Magnets
+
+Completing the bonus quest now has a 20% chance to award a magnet, instead of 10%. The shop stocks them as often as before.
+
+### Milestones
+
+New milestone #18: scramble your gems 5 times. Its reward is a 30% discount on gem scrambling, so 7% of your gems are destroyed instead of 10% (still rounded up).
+
+Objective of milestone #15 was raised from 3 to 6 items looted from dungeons. If you're working on it, your progress is kept, and if you already completed it, it stays completed.
+
+Objective of milestone #17 was raised from 5 to 10 items required to be refined to Superior. Once you own every item, refinement shards pile up quickly, so 5 Superior items could be done almost instantly by refining cheap, low-level items. If you already completed this milestone, it stays completed.
+
+### UI changes
+
+#### Dungeons
+
+The last dungeon now has its own window, opened with the new `⏮` button beside the Dungeon heading in the CollectQuest window. It looks just like the treasure room did, and you can open it even while you're inside a new dungeon.
+
+#### Milestones window
+
+The window no longer grows with every new milestone. It opens on the milestone you're working on, shown with a progress bar, with the last three you finished above it and the next three below. **Show previous** and **Show next** go through the rest, and **Back to current** returns you to the milestone you're working on.
+
+#### Prestige window
+
+- There's less stuff on the screen for new players: both Bronze and Silver keys only start showing once they were obtained by purchasing/crafting throughout your saves. To avoid confusion, they stay shown for existing players, regardless of whether these items were ever owned.
+- The window now has constant width (doesn't change upon trading gems for a first prestige point).
+- Labels describing effects now clearly distinguish what is per level and what is your current total.
+
+#### Items window
+
+Dungeon loot is now hidden until you reach level 15 for the first time. Until then, the item total doesn't count it either.
+
 ## 2.7.0
 
 ### Streak accumulator
