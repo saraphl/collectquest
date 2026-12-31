@@ -36,7 +36,7 @@ _SEPARATOR_COLOR = "rgba(128,128,128,0.35)"
 _SLIM_BAR_HEIGHT = 6
 _SLIM_BAR_COLOR = "#4a90d9"
 # In the CollectQuest window, where the bars take what the names leave over.
-_PROGRESS_BAR_MIN_WIDTH = 40
+_PROGRESS_BAR_MIN_WIDTH = 70
 _PROGRESS_ROW_GAP = 8
 
 _QUEST_BONUS_SEPARATOR_WIDTH = 180
@@ -49,7 +49,10 @@ _COLLECTQUEST_PANEL_MIN_WIDTH = 200  # minimum dock width; content uses setMinim
 
 _POPUP_PROGRESS_DIALOG_WIDTH = 260
 # Width the CollectQuest window opens at: room for a quest's name, bar, count and reward on one line.
-_POPUP_PROGRESS_DIALOG_OPEN_WIDTH = 480
+_POPUP_PROGRESS_DIALOG_OPEN_WIDTH = 540
+# The house in that window. Its height counts toward what fits the smallest screen, see
+# tests/general/test_window_heights.py.
+_POPUP_HOUSE_WIDTH = 320
 
 _POPUP_SHOP_DIALOG_WIDTH = 280
 # Width the shop dialog opens at, set explicitly so a long item effect line can't widen it.

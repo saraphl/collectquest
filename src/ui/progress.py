@@ -22,7 +22,7 @@ from aqt.qt import (
 from .. import due_baseline, dungeon as dungeon_mod, milestones, prestige as prestige_mod, quests, review_rewards, shop as shop_mod, stats as stats_mod, storage, streak as streak_mod, xp
 from .options import show_options_dialog
 from .assets import _house_pixmap, done_color, equalize_button_widths, section_header, slim_progress_bar, house_image_count, house_index_for_level, next_house_goal_level
-from .constants import _COLLECTQUEST_PANEL_WIDTH, _DIALOG_BUTTON_MIN_WIDTH, _DIALOG_CONTENT_MARGINS, _MUTED_STAT_STYLE, _POPUP_PROGRESS_DIALOG_WIDTH, _PROGRESS_ROW_GAP, _PROGRESS_BAR_MIN_WIDTH, _QUEST_BONUS_SEPARATOR_TOP_PAD, _QUEST_BONUS_SEPARATOR_WIDTH, _SEPARATOR_COLOR
+from .constants import _COLLECTQUEST_PANEL_WIDTH, _DIALOG_BUTTON_MIN_WIDTH, _DIALOG_CONTENT_MARGINS, _MUTED_STAT_STYLE, _POPUP_HOUSE_WIDTH, _PROGRESS_ROW_GAP, _PROGRESS_BAR_MIN_WIDTH, _QUEST_BONUS_SEPARATOR_TOP_PAD, _QUEST_BONUS_SEPARATOR_WIDTH, _SEPARATOR_COLOR
 from .deck_name_label import DeckNameLabel, shorten_deck_name
 from .prestige import show_prestige_dialog
 from .statusbar import _streak_display_filled, _streak_squares_widget
@@ -432,7 +432,7 @@ def _add_streak_section(layout, data: dict, col, for_panel: bool, spacer: int) -
 def _add_house_section(layout, level: int, for_panel: bool, spacer: int) -> None:
     """The house for this level, centered at its scaled size, and the next expansion's level."""
     house_idx = house_index_for_level(level)
-    house_width = int(_COLLECTQUEST_PANEL_WIDTH) if for_panel else _POPUP_PROGRESS_DIALOG_WIDTH
+    house_width = int(_COLLECTQUEST_PANEL_WIDTH) if for_panel else _POPUP_HOUSE_WIDTH
     house_pm = _house_pixmap(house_idx, width=house_width) if house_idx >= 1 else None
     if house_pm and not house_pm.isNull():
         house_lbl = QLabel()
