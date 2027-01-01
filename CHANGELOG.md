@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.7.2
+
+### UI changes
+
+- CollectQuest window has been restyled to display objectives with progress bars and to prevent line wrapping for a specific deck quest where the deck name was too long.
+- Pathways taken in a dungeon are now shown as a winding path of icons instead of a numbered list. In the treasure room and the last dungeon window, all looted items now fit without scrolling. The treasure icon placement is also restyled to be more in line with other windows.
+- The welcome window shown to new players was rewritten to give a starting hint about what to do, to give a better sense of direction. Button sizing in that window was also inconsistent across different systems, which is now fixed.
+- The little window that opened instead of Shop when you still haven't done 10 reviews for the day has been restyled to be more consistent with other windows. So have the window that announces a new version and the one shown while dungeon auto-pick is still locked.
+
+### Fixes
+
+- Having the add-on installed from both AnkiWeb and GitHub made both copies run at once. Installing one now turns the other off. If you already have both, the AnkiWeb copy turns the GitHub one off when it updates to this version.
+
 ## 2.7.1
 
 ### Item mastery
