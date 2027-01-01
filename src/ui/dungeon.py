@@ -30,6 +30,7 @@ from .. import dungeon as dungeon_mod, milestones, review_rewards, shop as shop_
 from .assets import (
     _icon_pixmap, add_detail_window_close_row, add_detail_window_header, add_item_row, bordered_frame,
     equalize_button_widths, exec_dialog, gem_counts_row_widget, item_boost_label, load_save,
+    locked_dialog,
 )
 from .constants import (
     _DETAIL_MUTED,
@@ -415,26 +416,12 @@ def _add_pathway_trail(
 # --- Auto-pick ---------------------------------------------------------------------------------
 
 def _locked_auto_pick_dialog(parent: QWidget | None, claimed: int) -> None:
-    """The gate, drawn like the locked shop's (icon, rule, count, Close), with _icon_pixmap so the
-    icon matches the window's size."""
-    d = QDialog(parent)
-    d.setWindowTitle("CollectQuest — Auto-pick")
-    layout = QVBoxLayout(d)
-    layout.addSpacing(12)
-    icon = _centered_icon(_HEADER_ICON)
-    if icon:
-        layout.addWidget(icon)
-    layout.addWidget(
-        _title(f"Auto-pick available after {dungeon_mod.AUTO_PICK_UNLOCK_DUNGEONS} dungeons!")
-    )
-    count = QLabel(f"Dungeons completed: {claimed} / {dungeon_mod.AUTO_PICK_UNLOCK_DUNGEONS}")
-    count.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    layout.addWidget(count)
-    layout.addSpacing(12)
-    close = QPushButton("Close")
-    close.clicked.connect(d.accept)
-    layout.addWidget(close)
-    exec_dialog(d)
+    """The gate, drawn like the closed shop."""
+    needed = dungeon_mod.AUTO_PICK_UNLOCK_DUNGEONS
+    exec_dialog(locked_dialog(
+        parent, "CollectQuest — Auto-pick", _HEADER_ICON, "Auto-pick",
+        f"Unlocks after completing {needed} dungeons.", claimed, needed,
+    ))
 
 
 def _auto_pick_order_list(data: dict[str, Any]) -> QListWidget:

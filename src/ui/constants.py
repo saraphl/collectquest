@@ -55,13 +55,15 @@ _POPUP_PROGRESS_DIALOG_OPEN_WIDTH = 540
 _POPUP_HOUSE_WIDTH = 320
 
 _POPUP_SHOP_DIALOG_WIDTH = 280
-# The closed shop: between its lines, and how much taller than them its sign is.
-_CLOSED_SHOP_LINE_GAP = 6
-_CLOSED_SHOP_SIGN_EXTRA = 10
 # Width the shop dialog opens at, set explicitly so a long item effect line can't widen it.
 _POPUP_SHOP_DIALOG_OPEN_WIDTH = 320
 
 _POPUP_MAX_WIDTH = 420
+
+# The closed shop and locked auto-pick: between the lines, and how much taller than them the icon is.
+_LOCKED_DIALOG_LINE_GAP = 6
+_LOCKED_DIALOG_ICON_EXTRA = 10
+_LOCKED_DIALOG_MIN_WIDTH = 280
 
 # Floor for a dialog's bottom buttons. "Options" and "Close" hint at ~80px, which looks thin; shared
 # so every window's Close matches the CollectQuest window's.
@@ -133,8 +135,4 @@ _STREAK_REWARD_NAMES = {"xp": "XP", "gem": "gems", "gold": "gold"}
 
 _CHANGELOG_URL = "https://github.com/saraphl/collectquest/blob/main/CHANGELOG.md"
 
-_UPDATE_POPUP_TEXT_SPACING = 2  # title -> body block; also the layout's base spacing
-
-_UPDATE_POPUP_ICON_GAP = 5  # icon -> title
-
-_UPDATE_POPUP_BUTTON_GAP = 12  # body -> OK button
+_UPDATE_POPUP_SPACING = 2  # the layout's base spacing

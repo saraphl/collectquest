@@ -15,8 +15,8 @@ from aqt.utils import tooltip
 from .. import shop as shop_mod, storage
 from .stacked_tooltip import stacked_tooltip
 from .options import show_options_dialog
-from .assets import _pixmap_ui, _review_dialog_icon, content_height, equalize_button_widths, exec_dialog
-from .constants import _CHANGELOG_URL, _STREAK_REWARD_PERIOD_MS, _TOOLTIP_PERIOD_MS, _UPDATE_POPUP_BUTTON_GAP, _UPDATE_POPUP_ICON_GAP, _UPDATE_POPUP_TEXT_SPACING
+from .assets import _review_dialog_icon, add_detail_window_close_row, add_detail_window_header, content_height, equalize_button_widths, exec_dialog, pad_detail_window
+from .constants import _CHANGELOG_URL, _STREAK_REWARD_PERIOD_MS, _TOOLTIP_PERIOD_MS, _UPDATE_POPUP_SPACING
 
 def _reward_amounts(xp_amount: int = 0, gold: int = 0, gems: int = 0) -> list[str]:
     """The amounts a payout is worth, in the one order every CollectQuest message uses."""
@@ -204,37 +204,20 @@ def show_update_popup(
     d = QDialog(parent)
     d.setWindowTitle("CollectQuest — Update")
     layout = QVBoxLayout(d)
-    # Tight enough that the three text rows read as one block rather than as separate paragraphs.
-    # The icon and the OK button get their own spacing below, so only the text is affected.
-    layout.setSpacing(_UPDATE_POPUP_TEXT_SPACING)
-    scroll_pm = _pixmap_ui("ui/announcement.png", height=56)
-    if scroll_pm and not scroll_pm.isNull():
-        scroll_lbl = QLabel()
-        scroll_lbl.setPixmap(scroll_pm)
-        scroll_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(scroll_lbl)
-        layout.addSpacing(_UPDATE_POPUP_ICON_GAP - _UPDATE_POPUP_TEXT_SPACING)
-    title = QLabel(f"Updated to {ver} !")
-    title.setStyleSheet("font-weight: bold; font-size: 14px;")
-    layout.addWidget(title)
-    # One label with an explicit <br>: two labels each carried their own padding and gap, and
-    # setWordWrap inflated the dialog by measuring its hint against a narrow width.
-    body_lbl = QLabel(
-        "Thank you for playing CollectQuest!<br>"
-        f'Refer to the <a href="{_CHANGELOG_URL}">changelog</a> for more information.'
-    )
+    layout.setSpacing(_UPDATE_POPUP_SPACING)
+    pad_detail_window(layout)
+    add_detail_window_header(layout, "ui/announcement.png", f"Updated to {ver}", None)
+    layout.addSpacing(6)
+    # No setWordWrap: it inflates the dialog by measuring its hint against a narrow width.
+    body_lbl = QLabel(f'For a list of changes, see the <a href="{_CHANGELOG_URL}">changelog</a>.')
     body_lbl.setTextFormat(Qt.TextFormat.RichText)
     body_lbl.setOpenExternalLinks(True)  # hand the URL to the system browser
-    # No font-size here: a hardcoded pixel size happens to match the default at 9pt, but stops
-    # matching as soon as the UI font is larger, leaving this line visibly smaller than the rest.
     layout.addWidget(body_lbl)
-    layout.addSpacing(_UPDATE_POPUP_BUTTON_GAP - _UPDATE_POPUP_TEXT_SPACING)
-    ok_btn = QPushButton("OK")
-    ok_btn.clicked.connect(d.accept)
-    layout.addWidget(ok_btn)
+    ok_btn = add_detail_window_close_row(layout, d, text="OK")
     ok_btn.setFocus()
     d.setMinimumWidth(340)
     exec_dialog(d)
+
 def maybe_show_update_popup(
     parent: QWidget | None,
     force: bool = False,

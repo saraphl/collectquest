@@ -16,8 +16,8 @@ from aqt.qt import (
 )
 from aqt.utils import tooltip
 from .. import milestones, shop as shop_mod, storage, streak as streak_mod, xp
-from .assets import _WrappedLabel, _icon_pixmap, _label_with_pixmap, _pixmap, add_detail_window_close_row, add_detail_window_header, add_section_heading, drawn_button, exec_dialog, finish_drawn_button, item_row_widgets, clear_layout, equalize_button_widths, gem_counts_row_widget, item_boost_label, load_save, pad_detail_window, refit_dialog, slim_progress_bar, RefitOnActivate
-from .constants import _CLOSED_SHOP_LINE_GAP, _CLOSED_SHOP_SIGN_EXTRA, _DIALOG_BUTTON_MIN_WIDTH, _HEADER_ICON_GAP, _POPUP_MAX_WIDTH, _POPUP_SHOP_DIALOG_OPEN_WIDTH, _POPUP_SHOP_DIALOG_WIDTH, _SHOP_SECTION_GAP
+from .assets import _WrappedLabel, _icon_pixmap, _label_with_pixmap, _pixmap, add_section_heading, drawn_button, exec_dialog, finish_drawn_button, item_row_widgets, clear_layout, equalize_button_widths, gem_counts_row_widget, item_boost_label, load_save, locked_dialog, refit_dialog, RefitOnActivate
+from .constants import _DIALOG_BUTTON_MIN_WIDTH, _HEADER_ICON_GAP, _POPUP_MAX_WIDTH, _POPUP_SHOP_DIALOG_OPEN_WIDTH, _POPUP_SHOP_DIALOG_WIDTH, _SHOP_SECTION_GAP
 from .hover_tip import set_hover_tip
 
 def build_shop_content_widget(
@@ -568,40 +568,11 @@ def _gem_trade_button(offer: tuple[str, int, str] | None, height: int) -> QPushB
 
 
 def _show_closed_shop(parent: QWidget | None, reviews_today: int) -> None:
-    """The shop before the day's first SHOP_MIN_REVIEWS reviews: what opens it, and how far along
-    that is."""
-    d = QDialog(parent)
-    d.setWindowTitle("CollectQuest — Shop")
-    layout = QVBoxLayout(d)
-    pad_detail_window(layout)
-    needed = shop_mod.SHOP_MIN_REVIEWS
-    # In a widget kept at its own width, so the bar and count end where the text above them does.
-    block = QWidget()
-    lines = QVBoxLayout(block)
-    lines.setContentsMargins(0, 0, 0, 0)
-    lines.setSpacing(_CLOSED_SHOP_LINE_GAP)
-    lines.addWidget(QLabel(shop_mod.OPENS_AFTER_LABEL))
-    progress = QHBoxLayout()
-    progress.setSpacing(8)
-    progress.addWidget(slim_progress_bar(reviews_today, needed), 1)
-    progress.addWidget(QLabel(f"{reviews_today} / {needed}"))
-    lines.addLayout(progress)
-    beneath = QVBoxLayout()
-    beneath.setContentsMargins(0, _CLOSED_SHOP_LINE_GAP, 0, 0)
-    beneath.addWidget(block, 0, Qt.AlignmentFlag.AlignLeft)
-    add_detail_window_header(layout, "ui/shop.png", "Shop", None, beneath=beneath,
-                             hidden_h=_CLOSED_SHOP_SIGN_EXTRA)
-    close_btn = add_detail_window_close_row(layout, d)
-    close_btn.setDefault(True)
-    close_btn.setFocus()
-
-    # Fitted to the text, so Close ends where it does too; the floor leaves room for the window title.
-    d.ensurePolished()
-    width = max(_POPUP_SHOP_DIALOG_WIDTH, d.minimumSizeHint().width())
-    d.setMinimumWidth(width)
-    refit_dialog(d, width)
-    d.installEventFilter(RefitOnActivate(d, lambda: refit_dialog(d, width)))
-    exec_dialog(d)
+    """The shop before the day's first SHOP_MIN_REVIEWS reviews."""
+    exec_dialog(locked_dialog(
+        parent, "CollectQuest — Shop", "ui/shop.png", "Shop",
+        shop_mod.OPENS_AFTER_LABEL, reviews_today, shop_mod.SHOP_MIN_REVIEWS,
+    ))
 
 
 def show_shop_dialog(parent: QWidget | None = None, on_refresh: Callable[[], None] | None = None) -> None:

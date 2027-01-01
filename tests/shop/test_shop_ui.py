@@ -512,7 +512,7 @@ text = next(l for l in d.findChildren(QtWidgets.QLabel) if l.text().startswith("
 count = next(l for l in d.findChildren(QtWidgets.QLabel) if l.text() == "4 / 10")
 check("bar starts and count ends with the text", (bar.x(), count.geometry().right()) == (text.x(), text.geometry().right()),
       f"{bar.x()}-{count.geometry().right()} vs {text.x()}-{text.geometry().right()}")
-check("room for the window title", d.width() >= constants._POPUP_SHOP_DIALOG_WIDTH, str(d.width()))
+check("room for the window title", d.width() >= constants._LOCKED_DIALOG_MIN_WIDTH, str(d.width()))
 close = buttons(d, "Close")[0]
 check("Close keeps its size and the focus", close.width() < d.width() / 2 and close.isDefault(), str(close.width()))
 d.close()

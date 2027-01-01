@@ -610,9 +610,9 @@ def pad_detail_window(layout) -> None:
     layout.setContentsMargins(m.left() + pad_l, m.top() + pad_t, m.right() + pad_r, m.bottom() + pad_b)
 
 
-def add_detail_window_close_row(layout, dialog, left=None) -> "QPushButton":
+def add_detail_window_close_row(layout, dialog, left=None, text: str = "Close") -> "QPushButton":
     """The close row a detail window ends with, right-aligned below a gap, with `left` at its other
-    end. Returns the button."""
+    end. `text` labels the button, which is returned."""
     from aqt.qt import QPushButton
     from .constants import _DETAIL_BUTTON_ROW_GAP, _DIALOG_BUTTON_MIN_WIDTH
 
@@ -621,13 +621,52 @@ def add_detail_window_close_row(layout, dialog, left=None) -> "QPushButton":
     if left is not None:
         row.addWidget(left)
     row.addStretch()
-    btn = QPushButton("Close")
+    btn = QPushButton(text)
     btn.clicked.connect(dialog.accept)
     # The CollectQuest window's floor, as a minimum so it still fits its label in the dialog's font.
     btn.setMinimumWidth(_DIALOG_BUTTON_MIN_WIDTH)
     row.addWidget(btn)
     layout.addLayout(row)
     return btn
+
+
+def locked_dialog(parent, window_title: str, icon: str, title: str, rule: str, value: int, target: int):
+    """The window a feature not open yet shows instead: what opens it, and how far along that is.
+    Returned unopened."""
+    from aqt.qt import QDialog
+    from .constants import _LOCKED_DIALOG_ICON_EXTRA, _LOCKED_DIALOG_LINE_GAP, _LOCKED_DIALOG_MIN_WIDTH
+
+    d = QDialog(parent)
+    d.setWindowTitle(window_title)
+    layout = QVBoxLayout(d)
+    pad_detail_window(layout)
+    # In a widget kept at its own width, so the bar and count end where the text above them does.
+    block = QWidget()
+    lines = QVBoxLayout(block)
+    lines.setContentsMargins(0, 0, 0, 0)
+    lines.setSpacing(_LOCKED_DIALOG_LINE_GAP)
+    lines.addWidget(QLabel(rule))
+    progress = QHBoxLayout()
+    progress.setSpacing(8)
+    progress.addWidget(slim_progress_bar(value, target), 1)
+    progress.addWidget(QLabel(f"{value} / {target}"))
+    lines.addLayout(progress)
+    beneath = QVBoxLayout()
+    beneath.setContentsMargins(0, _LOCKED_DIALOG_LINE_GAP, 0, 0)
+    beneath.addWidget(block, 0, Qt.AlignmentFlag.AlignLeft)
+    add_detail_window_header(layout, icon, title, None, beneath=beneath,
+                             hidden_h=_LOCKED_DIALOG_ICON_EXTRA)
+    close_btn = add_detail_window_close_row(layout, d)
+    close_btn.setDefault(True)
+    close_btn.setFocus()
+
+    # Fitted to the text, so Close ends where it does too; the floor leaves room for the window title.
+    d.ensurePolished()
+    width = max(_LOCKED_DIALOG_MIN_WIDTH, d.minimumSizeHint().width())
+    d.setMinimumWidth(width)
+    refit_dialog(d, width)
+    d.installEventFilter(RefitOnActivate(d, lambda: refit_dialog(d, width)))
+    return d
 
 
 def _label_with_pixmap(pixmap, text_label: QLabel) -> QWidget:
