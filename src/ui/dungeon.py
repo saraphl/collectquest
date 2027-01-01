@@ -29,7 +29,7 @@ from aqt.qt import (
 from .. import dungeon as dungeon_mod, milestones, review_rewards, shop as shop_mod, storage
 from .assets import (
     _icon_pixmap, add_detail_window_close_row, add_detail_window_header, add_item_row, bordered_frame,
-    equalize_button_widths, exec_dialog, gem_counts_row_widget, item_boost_label, load_save, night_mode,
+    equalize_button_widths, exec_dialog, gem_counts_row_widget, item_boost_label, load_save,
 )
 from .constants import (
     _DETAIL_MUTED,
@@ -284,18 +284,6 @@ def _add_bonus_lines(
     _add_block(layout, _BONUS_HEADERS[kind], rows)
 
 
-def _brightened(pm: QPixmap) -> QPixmap:
-    """`pm` at twice the brightness."""
-    out = QPixmap(pm)
-    painter = QPainter(out)
-    try:
-        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
-        painter.drawPixmap(0, 0, pm)
-    finally:
-        painter.end()
-    return out
-
-
 class _TrailStep(QWidget):
     """One step of the trail: its icon, and under it what it gave (text, or an item's icon)."""
 
@@ -306,8 +294,6 @@ class _TrailStep(QWidget):
         col.setContentsMargins(0, 0, 0, 0)
         col.setSpacing(_TRAIL_CAPTION_GAP)
         pm = _icon_pixmap(image, _TRAIL_ICON_PX, content=_TRAIL_ICON_PX)
-        if pm and image == dungeon_mod.PATH_ICONS[dungeon_mod.PATH_UNMARKED] and night_mode():
-            pm = _brightened(pm)  # near-black, so lost on a dark window at this size
         icon = QLabel()
         icon.setFixedHeight(_TRAIL_ICON_PX)
         if pm:
